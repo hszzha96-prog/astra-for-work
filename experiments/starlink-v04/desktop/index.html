@@ -216,6 +216,8 @@ a.btn{text-decoration:none}
 </div></div>
 <div id="toast"><i></i><span id="toast-t"></span><button id="toast-b"></button></div>
 
+<script src="task-projection.js"></script>
+<script src="design-view.js"></script>
 <script>
 (() => {
 'use strict';
@@ -273,7 +275,10 @@ function ingest(json,source){
 }
 async function fetchData(){
   for(const u of ['design-view.json','../data/design-view.json','data/design-view.json']){
-    try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'}); if(r.ok){liveSource=r.headers.get('X-Starlink-Source')==='live'; ingest(await r.json(),'server');return true;}}catch(e){}
+    try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'}); if(r.ok){liveSource=r.headers.get('X-Starlink-Source')==='live'; let j=await r.json();
+      // 实时来源是裁剪后的本机视图，在页面里用与星图相同的算法投影成设计字段。
+      if(j&&j.sourceKind==='native_export'&&window.StarlinkDesignView)j=window.StarlinkDesignView.designView(j);
+      ingest(j,'server');return true;}}catch(e){}
   }
   return false;
 }
