@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Starlink · zzz to do 只读连接器",
+  "version": "0.4.2",
+  "description": "通过原工作台已有登录读取待办快照，只发送到本机 Starlink。不会修改源站任务。",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": [
+    "https://zzz-to-do.hszzha96.chatgpt.site/*",
+    "http://127.0.0.1:8766/*"
+  ],
+  "background": {"service_worker": "background.mjs", "type": "module"},
+  "action": {"default_title": "Starlink 只读连接", "default_popup": "popup.html"},
+  "content_scripts": [{
+    "matches": ["https://zzz-to-do.hszzha96.chatgpt.site/", "https://zzz-to-do.hszzha96.chatgpt.site/?*"],
+    "js": ["source-reader.js", "content-script.js"],
+    "run_at": "document_idle",
+    "all_frames": false,
+    "match_about_blank": false,
+    "world": "ISOLATED"
+  }],
+  "incognito": "not_allowed",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:8766; base-uri 'none'"
+  }
+}

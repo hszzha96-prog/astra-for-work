@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Starlink V0.4 · 只读连接实验</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="assessment.css"></head>
+<body>
+<header><div class="brand">STARLINK <span>V0.4 / READ-ONLY CONNECTION</span></div><span class="local">只读来源 · 本地确认</span></header>
+<main><div class="intro"><div><p class="eyebrow">ZZZ TO DO → 太阳观测器 → STARLINK</p><h1>让真实待办，进入观测。</h1><p class="muted">工作台负责执行，观测器记录变化，星图保留你的判断。</p></div><div class="actions"><a class="action-link" id="workbench-link" href="https://zzz-to-do.hszzha96.chatgpt.site/" target="_blank" rel="noopener noreferrer">打开 zzz 工作台</a><button id="rules-open">评分与完成规则</button><button id="refresh">刷新本机快照</button><button id="import-top">手动导入备用</button><button id="connect-open" class="primary">连接工作台</button></div></div>
+<nav aria-label="数据来源"><button data-mode="real" aria-current="page">真实待办</button><button data-mode="legacy">历史导出 · 待核验</button><button data-mode="simulation">模拟验证</button></nav>
+<section class="source-strip"><div><strong id="source-name">尚未导入真实待办</strong><p id="source-note">在 zzz to do 的「数据备份」中导出 JSON，再导入这里。</p></div><div class="source-time"><span id="source-time-label">来源快照 · 新加坡时间</span><strong id="source-time">—</strong></div></section>
+<details class="connection-guide" id="connection-guide"><summary><span>工作台只读连接</span><strong id="connection-mode">正在检查连接…</strong></summary><div class="connection-body">
+<p id="connection-note">连接启用后，工作台操作会自动更新这里的同一颗星。</p>
+<dl class="connection-times"><dt>最近接收快照</dt><dd id="connection-received">—</dd><dt>本页读取本机数据</dt><dd id="connection-read">—</dd><dt>连接最近成功读取</dt><dd id="bridge-last-success">尚未连接</dd></dl>
+<div id="bridge-setup"><h3>首次连接</h3><ol><li>在 Chrome 扩展管理页开启开发者模式，选择“加载已解压的扩展程序”，打开本实验文件夹中的 <code>browser-connector</code>。</li><li>在同一个 Chrome 中登录 zzz 工作台并保持标签页打开。点击下面的“生成配对码”，将配对码填入“Starlink 只读连接器”。</li><li>连接器读取首份待办后，回到这里核对来源账号并确认。之后每约 30 秒补读，工作台操作后也会触发补读。</li></ol><p class="muted">本机 Starlink 可以继续独立打开。内置浏览器不能安装这个 Chrome 连接器；工作台需在 Chrome 中打开。</p>
+<p id="bridge-device-status" class="muted" role="status">尚未记住这台电脑。</p>
+<label class="bridge-check"><input id="bridge-remember" type="checkbox">记住这台电脑，重启 Chrome 和本机 Starlink 后自动恢复</label>
+<p class="muted">仅用于本机与这一个 Chrome 个人资料；保存可撤销的连接授权，不保存工作台登录密码。工作台未打开时会补开一个后台标签；登录过期仍需正常登录。勾选后生成新码并完成配对才会生效。</p>
+<div class="bridge-actions"><button id="bridge-pair" class="primary">生成配对码</button><button id="bridge-disconnect" hidden>断开并撤销连接</button></div>
+<div id="bridge-code-box" hidden><label for="bridge-code">一次性配对码 · 5 分钟内有效</label><div class="pair-code-row"><input id="bridge-code" readonly autocomplete="off" spellcheck="false"><button id="bridge-copy">复制配对码</button></div><p id="bridge-code-note">此码只用于连接你自己的浏览器与本机；不要分享。只能使用一次。</p></div>
+<div id="bridge-candidate" hidden><h3>核对这个工作台账号</h3><p id="bridge-candidate-info"></p><ul id="bridge-samples"></ul><label class="bridge-check"><input id="bridge-confirm-account" type="checkbox">确认这是我的工作台账号，沿用已有的任务评分</label><button id="bridge-approve" class="primary" disabled>确认来源并开始自动更新</button></div>
+<p id="bridge-feedback" role="status" aria-live="polite"></p></div>
+<p>完成变金色，撤销恢复蓝色，原任务 ID 与评分保留；新任务先等待你确认分类和评分。连接中断会保留最后有效快照。</p>
+<p class="connection-caution">这是按当前状态自动读取，不保证记录两次读取之间“完成又撤销”的短暂过程。电脑休眠、关闭工作台或登录过期时会暂停，恢复后补读。</p>
+<details><summary>读取范围与手动备用</summary><p>连接器复用浏览器的正常登录，只读取固定待办接口，不复制登录 Cookie，不调用完成或撤销接口。只读限制由连接器代码实现，原站没有签发独立的只读令牌。</p><p>首次绑定账号之前，可继续原站导出 JSON 后“手动导入备用”。绑定后为防止其他账号快照混入，本实验暂停无身份 JSON 导入。“刷新本机快照”只重新读取本机数据。</p></details>
+</div></details>
+<p id="notice" role="status" aria-live="polite"></p>
+<section class="workspace"><div class="sky-panel"><div class="panel-head"><h2>太阳系观测站</h2><div class="view-actions"><button id="top" aria-pressed="false">俯视</button><button id="pause" aria-pressed="false">暂停</button><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button></div></div>
+<div class="canvas-wrap"><canvas id="sky" tabindex="0" aria-label="可拖动旋转、缩放的 V0.4 三维太阳系"></canvas><div class="canvas-note"><span id="orbit-count">0 项等待定位</span><small>评分决定主轨道；日期微调距离，同轨星点分别显示。</small></div></div>
+<div id="orbit-selection" class="orbit-selection" aria-live="polite">尚未选中已定位任务。</div>
+<section class="date-layout" aria-label="按任务日期区分星点"><div class="date-layout-head"><strong id="display-today">新加坡今天</strong><button id="date-weight" aria-pressed="true">日期加权：开</button></div><p>较早的任务略靠内，同日任务错开点位。日期调整只影响画面，U／I／B 和主轨道保持原值。</p><div id="date-tasks" class="date-tasks" aria-label="按日期定位任务"></div><details><summary>日期与位置规则</summary><p>使用用户明确登记的任务日期，不当作截止日或创建日。每天按新加坡日期重新计算日差；当前权重 0.35，偏移限制在相邻轨道之间。不同任务的标签和点位分开，同日仍保留各自身份。新增同轨任务时，展示角度可能重新分布。</p><p>“日期加权：关”取消距离微调，任务仍分别显示。无日期或日期需复核时不作距离加权。</p></details></section>
+<div class="metrics"><div><strong id="m-total">0</strong><span>来源任务</span></div><div><strong id="m-today">0</strong><span>快照当天待办</span></div><div><strong id="m-done">0</strong><span>当前已完成</span></div><div><strong id="m-research">0</strong><span>合格科研样本</span></div></div>
+<section class="orbit-guide"><span>空心蓝点：待完成</span><span>金色亮点：已完成</span><span>绿色环与连线：当前选中</span><p>点击清单定位星点；点击星点查看任务。星图显示全部已确认任务，清单可单独筛选。</p></section><section id="detail"><h2>选择一条待办</h2><p class="muted">查看原始 ID、来源时间与已观测变化。</p></section>
+</div>
+<aside><div class="panel-head"><h2 id="list-title">待办观测清单</h2><span id="list-count"></span></div><label class="search">查找任务<input id="search" type="search" placeholder="名称或原始 ID"></label><div class="filters"><label>显示<select id="filter"><option value="all">全部任务</option><option value="today" selected>快照当天待办</option><option value="open">待完成</option><option value="completed">已完成</option><option value="deleted">已删除</option></select></label></div><div id="tasks" role="list"></div><p class="aside-note">只读观测：任务完成、撤销和编辑仍在 zzz to do 中操作。</p></aside></section>
+<section class="log-panel"><div class="panel-head"><h2>变化记录</h2><button id="export">导出观测记录</button></div><p class="muted">原始事件与快照差异分别标注。观察时间不冒充源端操作时间。</p><div id="events"></div></section>
+<section class="boundary"><h2>当前接入边界</h2><ul id="limitations"><li>连接器配对并确认来源后自动读取；未绑定账号时可手动导入。</li><li>排序值不会转换成科研评分；完成记录不会用作独立盲标。</li></ul></section>
+<footer>独立本机数据目录 · 真实待办与评分仅保存在本机</footer></main>
+<dialog id="import-dialog"><form method="dialog"><button class="close" aria-label="关闭导入窗口">×</button></form><p class="eyebrow">READ ONLY IMPORT</p><h2>导入 zzz to do 快照</h2><p>选择原站「导出 JSON」下载的文件。后续导入沿用同一来源名称，才能按稳定 ID 追踪变化。</p><label>本地来源名称<input id="source-id" value="zzz-to-do:owner" maxlength="100"></label><label>原站 JSON 文件<input id="file" type="file" accept=".json,application/json"></label><button id="do-import" class="primary">读取并同步到本机</button><p id="import-status" role="status"></p></dialog>
+<dialog id="rules-dialog" aria-labelledby="rules-title"><form method="dialog"><button class="close" aria-label="关闭规则窗口">×</button></form><p class="eyebrow">本机评分与观测规则</p><h2 id="rules-title">评分与完成标准</h2><div class="rules-content">
+<section><h3>先确认交付，再决定位置</h3><p>每条任务保留交付物、主分类、U／I／B、关联目标和具体阻塞。你可以自己评分，也可以明确授权助手处理某一条或某一组；没有授权的新任务先等待确认。</p><dl><dt>U · 紧迫度</dt><dd>0 无明确时限；1 本周；2 两天内；3 今天必须或已逾明确截止。</dd><dt>I · 目标影响</dt><dd>0 低；1 一般；2 重要；3 核心。</dd><dt>B · 阻塞</dt><dd>0 不阻塞；1 阻塞，并写出被挡住的下一步。</dd></dl><p>主轨道＝8−(U＋I＋B)。分数不会随日历自动变化；日期只微调显示位置。修改评分时保留首次业务确认和之后的版本。</p></section>
+<section><h3>完成以实际验收为准</h3><p>由任务所有者明确交付物和验收标准。讨论、学习窗口中的确认或星图中的评分不会自动完成源站任务；任务完成和撤销仍在工作台操作，观测器读取源站的实际状态。</p><p>每条任务的具体目标、说明和评分属于本机数据。目标文字不会自动调整其他任务的权重，也不会为新任务套用已有评分。</p></section>
+<section><h3>变化跟随同一个任务</h3><p>完成和撤销保持任务身份与评分。影响评分依据的内容改变后，需要复核；新任务没有评分时先留在清单。原始首次科研评分缺失时保持缺失，完成记录不充当独立盲标。</p><p>配对连接器并确认来源后，可以自动接收工作台状态。实际连接状态与最后读取时间显示在主页面；连接中断保留最后有效快照。观察时间不冒充源端操作时间。</p></section>
+<a id="rules-full" class="action-link" href="/api/rules" target="_blank" rel="noopener">阅读完整规则记录</a></div></dialog>
+<script src="confirmed-scene.js"></script><script src="task-projection.js"></script><script src="assessment.js"></script><script src="bridge-ui.js"></script><script src="app.js"></script></body></html>

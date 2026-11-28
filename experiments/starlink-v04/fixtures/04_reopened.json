@@ -1,0 +1,26 @@
+{
+  "format": "zzz-to-do-export",
+  "version": 1,
+  "dataKind": "simulation",
+  "exportedAt": "2025-01-27T05:00:00.000Z",
+  "timezone": "Asia/Singapore",
+  "tasks": [
+    {
+      "id": "sim-task-001",
+      "title": "模拟验证任务（不是真实工作记录）",
+      "project": null,
+      "dueDate": "2025-01-28",
+      "nextStep": null,
+      "notes": null,
+      "link": null,
+      "status": "backlog",
+      "scheduledToday": false,
+      "todayPriority": 8,
+      "createdAt": "2025-01-26T16:00:00.000Z",
+      "updatedAt": "2025-01-27T04:55:00.000Z",
+      "completedAt": null,
+      "deletedAt": null
+    }
+  ],
+  "days": []
+}

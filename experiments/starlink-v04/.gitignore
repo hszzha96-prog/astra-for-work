@@ -1,0 +1,10 @@
+/data/
+/verification/
+/originals/
+/source-audit/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env*
+*.zip
+/Starlink_V04_*.html
