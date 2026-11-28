@@ -69,7 +69,7 @@
      status={...status,state:'pairing',paired:false,remembered:remember,deviceRemembered:false,deviceWarning:null,candidate:null,pairingExpiresAt:result.expiresAt,message:'新配对码已生成，等待连接器认领。'};
      $('bridge-code').value=result.code;codeExpiresAt=result.expiresAt;$('bridge-code-box').hidden=false;
      $('bridge-code-note').textContent=remember?'此码只能使用一次。完成配对与来源确认后会记住这台电脑，直到你撤销；已有评分保持。':'此码只能使用一次。本次为普通配对，重启浏览器、本机服务或满 24 小时后需重新配对。';
-     $('bridge-feedback').textContent='配对码已生成。在 Chrome 的 Starlink 只读连接器中粘贴此码一次。';onChange?.(status);
+     $('bridge-feedback').textContent='配对码已生成。在 Chrome 的 Starlink 连接器中粘贴此码一次。';onChange?.(status);
     });
    };
    $('bridge-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('bridge-code').value);$('bridge-feedback').textContent='配对码已复制。';}catch{$('bridge-code').select();$('bridge-feedback').textContent='已选中配对码，请手动复制。';}};
