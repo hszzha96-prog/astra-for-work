@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starlink · 桌面</title>
+<style>
+:root{
+  --bg:#05070b; --ink:#eef1f6; --ink2:rgba(238,241,246,.62); --ink3:rgba(238,241,246,.38); --ink4:rgba(238,241,246,.16);
+  --line:rgba(255,255,255,.07); --glass:rgba(13,15,20,.72);
+  --blue:#9dcfe2; --gold:#f5b363; --mint:#78dec3;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Inter","Noto Sans CJK SC",sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,"JetBrains Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ── macOS 菜单栏 ── */
+#menubar{position:fixed;inset:0 0 auto 0;height:30px;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 16px;
+  background:rgba(12,14,19,.5);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);
+  border-bottom:1px solid rgba(255,255,255,.04);font-size:13px;letter-spacing:.01em}
+#menubar .l,#menubar .r{display:flex;align-items:center;gap:4px}
+#menubar .mi{padding:3px 9px;border-radius:5px;color:rgba(255,255,255,.86)}
+#menubar .mi:hover{background:rgba(255,255,255,.1)}
+#menubar .app{font-weight:600;color:#fff}
+#menubar .glyph{width:16px;height:16px;margin-right:6px;opacity:.95}
+#menubar .stat{font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:6px;padding:0 8px}
+#menubar .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}
+#menubar .dot.off{background:#e58a6b;box-shadow:0 0 8px #e58a6b}
+#menubar svg.ic{width:15px;height:15px;opacity:.85;margin:0 6px}
+#mb-clock{font-variant-numeric:tabular-nums;color:rgba(255,255,255,.9);padding-left:6px}
+
+/* ── 桌面 ── */
+#desk{position:fixed;inset:0;display:grid;grid-template-columns:7fr 3fr}
+#scene{position:relative;overflow:hidden;cursor:grab}
+#scene.drag{cursor:grabbing}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;z-index:5;pointer-events:none}
+#hud-title{left:32px;top:58px}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink3)}
+#hud-title h1{font-size:15px;font-weight:500;letter-spacing:.02em;margin-top:8px;color:var(--ink)}
+#hud-title p{font-size:12px;color:var(--ink3);margin-top:4px}
+#seg{position:absolute;right:28px;top:56px;z-index:6;display:flex;padding:3px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--line);backdrop-filter:blur(12px)}
+#seg button{font-size:12px;padding:5px 12px;border-radius:6px;color:var(--ink2);transition:.25s}
+#seg button.on{background:rgba(255,255,255,.12);color:#fff}
+#legend{right:30px;bottom:28px;display:flex;gap:18px;font-size:11.5px;color:var(--ink3);align-items:center}
+#legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+#legend .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em}
+#tip{position:absolute;z-index:8;pointer-events:none;padding:10px 12px;border-radius:10px;background:rgba(14,16,22,.86);border:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(16px);font-size:12.5px;max-width:260px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
+#tip.on{opacity:1;transform:none}
+#tip b{display:block;font-weight:500;margin-bottom:5px;line-height:1.35}
+#tip span{font-family:var(--mono);font-size:10.5px;color:var(--ink3);letter-spacing:.05em}
+
+/* ── 右侧信息栏 ── */
+#panel{position:relative;z-index:4;display:flex;flex-direction:column;padding:clamp(48px,6.5vh,62px) 32px 22px;min-width:380px;
+  background:linear-gradient(180deg,rgba(14,16,22,.78),rgba(9,11,15,.9));backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);
+  border-left:1px solid var(--line);overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between}
+#clock{margin-top:14px;display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+#clock .hm{font-size:clamp(60px,min(6.4vw,11.5vh),118px);font-weight:200;letter-spacing:-.045em;line-height:.92}
+#clock .s{font-size:clamp(18px,1.4vw,24px);font-weight:300;color:var(--ink3);letter-spacing:-.01em}
+#date{margin-top:10px;font-size:14px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+#date em{font-style:normal;color:var(--ink3)}
+#daybar{margin-top:14px;height:2px;border-radius:2px;background:rgba(255,255,255,.07);position:relative;overflow:hidden}
+#daybar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,rgba(157,207,226,.25),var(--blue));border-radius:2px}
+#daymeta{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--ink3);letter-spacing:.06em;display:flex;justify-content:space-between}
+
+.sec{margin-top:clamp(16px,3.2vh,34px)}
+#focus{position:relative;padding:clamp(16px,2.2vh,22px) 20px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.018));border:1px solid rgba(255,255,255,.07);
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.05)}
+#focus .chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink2);padding:4px 10px 4px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+#focus .chip i{width:7px;height:7px;border-radius:50%}
+#f-title{margin-top:14px;font-size:clamp(20px,1.65vw,27px);font-weight:500;line-height:1.28;letter-spacing:-.01em;word-break:break-word}
+#f-sub{margin-top:8px;font-size:12.5px;color:var(--ink3)}
+#f-scores{margin-top:clamp(10px,1.8vh,18px);display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sc{padding:10px 11px;border-radius:11px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.04)}
+.sc .n{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--ink3)}
+.sc .pips{display:flex;gap:4px;margin:8px 0 7px}
+.sc .pips i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.09)}
+.sc .pips i.on{background:var(--blue)}
+.sc .v{font-size:12px;color:var(--ink2)}
+#f-timer{margin-top:clamp(10px,1.8vh,18px);display:flex;align-items:center;gap:16px}
+#ring{width:58px;height:58px;flex:none}
+#ring circle{fill:none;stroke-width:3}
+#t-num{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#t-lab{font-size:11px;color:var(--ink3);margin-top:2px}
+#f-actions{margin-top:clamp(10px,1.8vh,18px);display:flex;gap:8px}
+.btn{flex:1;height:38px;border-radius:10px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;transition:.2s;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}
+.btn:hover{background:rgba(255,255,255,.09)}
+.btn.pri{background:#eef1f6;color:#0b0d12;border-color:transparent;font-weight:500}
+.btn.pri:hover{background:#fff}
+a.btn{text-decoration:none}
+
+#queue-h{display:flex;justify-content:space-between;align-items:baseline}
+#queue{margin-top:12px;overflow:auto;flex:1;min-height:80px;scrollbar-width:none;mask-image:linear-gradient(180deg,#000 85%,transparent)}
+#queue::-webkit-scrollbar{display:none}
+.q{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:10px;padding:8px 10px;margin:0 -10px;border-radius:10px;cursor:pointer;transition:background .15s}
+.q:hover{background:rgba(255,255,255,.045)}
+.q.on{background:rgba(157,207,226,.08)}
+.q i{width:7px;height:7px;border-radius:50%;justify-self:center}
+.q .t{font-size:13.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q.on .t{color:var(--ink)}
+.q .o{font-family:var(--mono);font-size:10.5px;color:var(--ink3);letter-spacing:.05em}
+#stats{margin-top:18px;padding-top:18px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr)}
+#stats div{display:flex;flex-direction:column;gap:4px}
+#stats b{font-size:22px;font-weight:300;font-variant-numeric:tabular-nums}
+#stats span{font-size:11px;color:var(--ink3)}
+#foot{margin-top:14px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink4);display:flex;justify-content:space-between}
+
+/* ── 导入层 / 提示 ── */
+#drop{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(5,7,11,.72);backdrop-filter:blur(18px)}
+#drop.on{display:flex}
+#drop .box{width:440px;padding:34px;border-radius:20px;background:rgba(18,20,27,.92);border:1px solid rgba(255,255,255,.08);text-align:center}
+#drop h2{font-size:18px;font-weight:500}
+#drop p{font-size:13px;color:var(--ink2);margin-top:10px;line-height:1.6}
+#drop code{font-family:var(--mono);font-size:11.5px;color:var(--blue)}
+#drop .btn{margin-top:22px;width:100%}
+#toast{position:fixed;left:35%;top:52px;transform:translate(-50%,-10px);z-index:25;padding:11px 16px;border-radius:12px;font-size:13px;
+  background:rgba(20,22,29,.9);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(18px);opacity:0;transition:.3s;pointer-events:none;display:flex;gap:9px;align-items:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+#toast.err i{background:#e58a6b;box-shadow:0 0 10px #e58a6b}
+#toast.act{pointer-events:auto}
+#toast-b{display:none;margin-left:6px;padding:4px 10px;border-radius:7px;background:rgba(255,255,255,.1);font-size:12.5px;color:#fff}
+#toast.act #toast-b{display:inline-block}
+#toast-b:hover{background:rgba(255,255,255,.18)}
+.btn.done{background:rgba(245,179,99,.14);border-color:rgba(245,179,99,.35);color:#f8d3a3}
+.btn:disabled{opacity:.5;cursor:default}
+</style>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="l">
+    <svg class="glyph" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.4" fill="#fff"/><ellipse cx="8" cy="8" rx="7.2" ry="2.6" fill="none" stroke="#fff" stroke-width="1.1" transform="rotate(-18 8 8)"/></svg>
+    <span class="mi app">Starlink</span>
+    <button class="mi" id="mb-file" title="导入 design-view.json">文件</button>
+    <button class="mi" id="mb-view" title="切换白模 / 写实">视图</button>
+    <button class="mi" id="mb-focus" title="开始或暂停专注">专注</button>
+    <a class="mi" id="mb-work" href="https://zzz-to-do.hszzha96.chatgpt.site/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">工作台</a>
+  </div>
+  <div class="r">
+    <span class="stat"><span class="dot off" id="mb-dot"></span><span id="mb-sync">等待数据</span></span>
+    <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3"><path d="M1.5 6a9.5 9.5 0 0 1 13 0M3.8 8.6a6.2 6.2 0 0 1 8.4 0M6.1 11.1a2.9 2.9 0 0 1 3.8 0"/></svg>
+    <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3"><circle cx="7" cy="7" r="4.6"/><path d="m10.4 10.4 3.6 3.6"/></svg>
+    <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3"><rect x="1.5" y="3.5" width="13" height="9" rx="2.5"/><circle cx="5.5" cy="8" r="1.6"/><circle cx="10.5" cy="8" r="1.6" fill="#fff"/></svg>
+    <span id="mb-clock">—</span>
+  </div>
+</div>
+
+<main id="desk">
+  <section id="scene">
+    <canvas id="cv-back"></canvas>
+    <canvas id="cv-gl"></canvas>
+    <canvas id="cv-front"></canvas>
+    <div class="hud" id="hud-title">
+      <div class="eyebrow">Starlink · Task Orbit</div>
+      <h1 id="hud-h">任务星图</h1>
+      <p id="hud-p">—</p>
+    </div>
+    <div id="seg"><button data-m="1">白模</button><button data-m="0" class="on">写实</button></div>
+    <div class="hud" id="legend">
+      <span><i style="background:var(--blue);box-shadow:0 0 8px var(--blue)"></i>待办</span>
+      <span><i style="background:var(--gold);box-shadow:0 0 8px var(--gold)"></i>已完成</span>
+      <span class="k">R1 → R8 · 越内越优先</span>
+    </div>
+    <div id="tip"></div>
+  </section>
+
+  <aside id="panel">
+    <div class="row"><span class="eyebrow">Now · <span id="tz">Singapore</span></span><span class="eyebrow" id="wk">—</span></div>
+    <div id="clock"><span class="hm" id="c-hm">--:--</span><span class="s" id="c-s">:--</span></div>
+    <div id="date"><span id="c-date">—</span><em id="c-left">—</em></div>
+    <div id="daybar"><i id="c-bar"></i></div>
+    <div id="daymeta"><span>00:00</span><span id="c-pct">—</span><span>24:00</span></div>
+
+    <div class="sec" id="focus">
+      <div class="row">
+        <span class="chip"><i id="f-dot"></i><span id="f-sector">—</span></span>
+        <span class="eyebrow" id="f-state">In focus</span>
+      </div>
+      <div id="f-title">选择一颗星开始</div>
+      <div id="f-sub">点击左侧星点或下方队列</div>
+      <div id="f-scores"></div>
+      <div id="f-timer">
+        <svg id="ring" viewBox="0 0 58 58"><circle cx="29" cy="29" r="26" stroke="rgba(255,255,255,.08)"/><circle id="ring-p" cx="29" cy="29" r="26" stroke="#9dcfe2" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" transform="rotate(-90 29 29)"/></svg>
+        <div><div id="t-num">25:00</div><div id="t-lab">专注 25 分钟</div></div>
+      </div>
+      <div id="f-actions">
+        <button class="btn pri" id="b-start">开始专注</button>
+        <button class="btn" id="b-reset" title="重置计时">重置</button>
+        <button class="btn" id="b-done">去工作台 ↗</button>
+      </div>
+    </div>
+
+    <div class="sec" id="queue-h"><span class="eyebrow">今日队列</span><span class="eyebrow" id="q-n">—</span></div>
+    <div id="queue"></div>
+
+    <div id="stats">
+      <div><b id="s-today">—</b><span>今日待办</span></div>
+      <div><b id="s-done">—</b><span>今日完成</span></div>
+      <div><b id="s-star">—</b><span>星点</span></div>
+      <div><b id="s-lit">—</b><span>已点亮</span></div>
+    </div>
+    <div id="foot"><span id="ft-snap">快照 —</span><span>↑↓ 切换 · ↩ 完成 · 空格 专注 · C 白模</span></div>
+  </aside>
+</main>
+
+<div id="drop"><div class="box">
+  <h2>导入本机任务数据</h2>
+  <p>把 <code>data/design-view.json</code> 拖到这里，或点下方按钮选择。<br>想实时同步并在这里完成任务，请双击 <code>desktop/启动星链桌面.command</code>，并用装了连接器的 Chrome 打开。</p>
+  <button class="btn pri" id="pick">选择 design-view.json</button>
+  <input type="file" id="file" accept="application/json,.json" hidden>
+</div></div>
+<div id="toast"><i></i><span id="toast-t"></span><button id="toast-b"></button></div>
+
+<script>
+(() => {
+'use strict';
+/* ═════════ 常量 ═════════ */
+const WORKBENCH='https://zzz-to-do.hszzha96.chatgpt.site/';
+const SECTORS={job:['求职','JOB'],jd:['岗位 JD','JD'],evidence:['证据','EVIDENCE'],study:['学习','STUDY'],creative:['创作','CREATIVE'],life:['生活','LIFE'],tools:['工具','TOOLS']};
+const SECTOR_ANGLE={job:0,jd:30,evidence:330,study:90,creative:180,life:270,tools:225};
+const U_TXT=['无明确时限','本周','两天内','今天必须'],I_TXT=['低','一般','重要','核心'],B_TXT=['不阻塞','阻塞下一步'];
+const BLUE='157,207,226',GOLD='245,179,99';
+const LKEY='starlink-desk-v1';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const mkCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+
+/* ═════════ 状态 ═════════ */
+let data=null, tasks=[], stars=[], tz='Asia/Singapore', fromServer=false, lastRead=null, liveSource=false;
+/* 写入：页面只把「完成 / 撤销完成」交给连接器扩展，由已登录的工作台标签执行。
+   overrides 是乐观显示，下一次真实快照到达后以快照为准。 */
+const ext={id:null,port:null,writable:false,state:'none'};
+const overrides=new Map();
+const effDone=t=>{const o=t&&overrides.get(t.id);return o?o.completed:!!t&&t.status==='completed';};
+const ERR={not_ready:'连接器未就绪：请确认扩展已配对且最近同步成功',busy:'上一项还在写入，请稍等',rate_limited:'操作太快，请一分钟后再试',
+  source_closed:'请在 Chrome 打开 zzz 工作台主页并保持登录',login_required:'请在 Chrome 重新登录 zzz 工作台',task_missing:'工作台里找不到这条任务，可能已删除',
+  conflict:'工作台拒绝了这次修改',account_changed:'工作台账号变了，连接已停止，请重新配对',invalid_request:'这条任务的 ID 无法写入',
+  unsupported:'扩展版本过旧，请重新加载 0.5.0 连接器',no_extension:'没有连上连接器扩展',source_error:'写入未确认，请在工作台核对这一项'};
+let saved={}; try{saved=JSON.parse(localStorage.getItem(LKEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(LKEY,JSON.stringify(saved))}catch(e){}};
+let focusId=saved.focusId||null;
+let clay=0, clayTarget=saved.clay?1:0;
+
+/* ═════════ 数据 ═════════ */
+const sgtDate=(iso)=>iso?new Date(iso).toLocaleDateString('sv-SE',{timeZone:tz}):null;
+const todayStr=()=>new Date().toLocaleDateString('sv-SE',{timeZone:tz});
+function ingest(json,source){
+  if(!json||!Array.isArray(json.tasks))throw new Error('文件里没有 tasks 列表');
+  const prev=new Map(tasks.map(t=>[t.id,t.status]));
+  data=json; tz=json.timezone||'Asia/Singapore';
+  tasks=json.tasks.filter(t=>t&&t.id&&t.status!=='deleted'&&t.present!==false);
+  stars=tasks.filter(t=>t.star&&Number.isFinite(t.star.displayRadius));
+  // 星点完成提示：同一个 ID 由待办变为完成
+  if(prev.size){
+    for(const t of tasks){ if(prev.get(t.id)==='pending'&&t.status==='completed'&&!overrides.has(t.id)){ toast('「'+t.title+'」已完成 · 星点已点亮'); flash.set(t.id,performance.now()); } }
+  }
+  for(const [id,o] of [...overrides]){ const t=tasks.find(x=>x.id===id);
+    if(!t||(!o.pending&&(t.status==='completed')===o.completed)||Date.now()-o.at>90000) overrides.delete(id); }
+  lastRead=new Date(); fromServer=source==='server';
+  if(!focusId||!tasks.some(t=>t.id===focusId)) focusId=(queue()[0]||{}).id||null;
+  $('drop').classList.remove('on');
+  renderPanel();
+}
+async function fetchData(){
+  for(const u of ['design-view.json','../data/design-view.json','data/design-view.json']){
+    try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'}); if(r.ok){liveSource=r.headers.get('X-Starlink-Source')==='live'; ingest(await r.json(),'server');return true;}}catch(e){}
+  }
+  return false;
+}
+function queue(){
+  const today=tasks.filter(t=>!effDone(t)&&t.scheduledToday);
+  const rest=tasks.filter(t=>!effDone(t)&&!t.scheduledToday);
+  const key=t=>[t.star?t.star.orbit:99,-(t.assessment?t.assessment.u:-1),-(t.assessment?t.assessment.i:-1)];
+  const cmp=(a,b)=>{const x=key(a),y=key(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return a.title.localeCompare(b.title,'zh')};
+  return today.sort(cmp).concat(rest.sort(cmp));
+}
+
+/* ═════════ 右侧面板 ═════════ */
+function sectorColor(t){return t&&effDone(t)?'var(--gold)':'var(--blue)'}
+function relDate(d){
+  if(!d)return null; const a=Date.parse(d+'T00:00:00Z'),b=Date.parse(todayStr()+'T00:00:00Z'); const n=Math.round((b-a)/864e5);
+  const [y,m,dd]=d.split('-'); return (+m)+'月'+(+dd)+'日'+(n===0?' · 今天':n>0?' · '+n+' 天前':' · '+(-n)+' 天后');
+}
+function renderPanel(){
+  const t=tasks.find(x=>x.id===focusId)||null, a=t&&t.assessment;
+  $('f-dot').style.background=sectorColor(t); $('f-dot').style.boxShadow='0 0 8px '+sectorColor(t);
+  $('f-sector').textContent=a?SECTORS[a.sector]?.[0]+' · '+(SECTORS[a.sector]?.[1]||a.sector):'未评分';
+  $('f-state').textContent=t?(effDone(t)?'Completed':t.star?'In focus · R'+t.star.orbit:'In focus · 未入图'):'In focus';
+  $('f-title').textContent=t?t.title:'选择一颗星开始';
+  const sub=[]; if(t){ if(t.displayDate)sub.push(relDate(t.displayDate)+(t.displayDateNeedsReview?'（待复核）':'')); else sub.push('日期待确认');
+    sub.push(t.scheduledToday?'今日计划':'不在今日'); if(t.assessmentNeedsReview)sub.push('评分需复核'); }
+  $('f-sub').textContent=t?sub.join(' · '):'点击左侧星点或下方队列';
+  const sc=$('f-scores'); sc.innerHTML='';
+  const rows=a?[['U 紧迫',a.u,3,U_TXT[a.u]],['I 影响',a.i,3,I_TXT[a.i]],['B 阻塞',a.b,1,B_TXT[a.b]]]:[['U 紧迫',0,3,'—'],['I 影响',0,3,'—'],['B 阻塞',0,1,'—']];
+  for(const [n,v,max,txt] of rows){ const d=document.createElement('div');d.className='sc';
+    d.innerHTML='<div class="n">'+n+'</div><div class="pips">'+Array.from({length:max},(_,k)=>'<i class="'+(k<v?'on':'')+'"></i>').join('')+'</div><div class="v"></div>';
+    d.querySelector('.v').textContent=a?txt:'—'; sc.appendChild(d); }
+  const qs=queue(), qe=$('queue'); qe.innerHTML='';
+  const nToday=qs.filter(x=>x.scheduledToday).length;
+  $('q-n').textContent=nToday+' 项今日 · '+(qs.length-nToday)+' 项其他';
+  qs.forEach(x=>{ const r=document.createElement('div'); r.className='q'+(x.id===focusId?' on':''); r.dataset.id=x.id;
+    r.innerHTML='<i></i><span class="t"></span><span class="o"></span>';
+    r.querySelector('i').style.background=x.star?'var(--blue)':'rgba(255,255,255,.22)';
+    if(x.star)r.querySelector('i').style.boxShadow='0 0 6px var(--blue)';
+    r.querySelector('.t').textContent=x.title;
+    r.querySelector('.o').textContent=x.star?'R'+x.star.orbit:(x.scheduledToday?'未评分':'—');
+    r.onclick=()=>select(x.id); qe.appendChild(r); });
+  const td=todayStr();
+  $('s-today').textContent=nToday;
+  $('s-done').textContent=tasks.filter(x=>effDone(x)&&(x.status!=='completed'||sgtDate(x.completedAt)===td)).length;
+  $('s-star').textContent=stars.length;
+  $('s-lit').textContent=stars.filter(x=>effDone(x)).length;
+  $('hud-p').textContent=stars.length+' 颗星 · '+new Set(stars.map(s=>s.assessment&&s.assessment.sector)).size+' 个方位 · '+tasks.filter(x=>!effDone(x)).length+' 项待办';
+  if(data){ const f=new Date(data.snapshotAt||data.exportedAt); $('ft-snap').textContent='快照 '+f.toLocaleString('zh-CN',{timeZone:tz,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}); }
+  updateTimerUI(); updExt();
+}
+function select(id){ if(focusId!==id){ focusId=id; saved.focusId=id; if(saved.timer&&saved.timer.id!==id) saved.timer=null; save(); renderPanel(); } }
+
+/* 时钟 */
+function tickClock(){
+  const now=new Date(), o={timeZone:tz,hour12:false};
+  const hm=now.toLocaleTimeString('en-GB',{...o,hour:'2-digit',minute:'2-digit'}), s=now.toLocaleTimeString('en-GB',{...o,second:'2-digit'}).padStart(2,'0');
+  $('c-hm').textContent=hm; $('c-s').textContent=':'+s.slice(-2);
+  $('c-date').textContent=now.toLocaleDateString('zh-CN',{timeZone:tz,month:'long',day:'numeric',weekday:'long'});
+  $('wk').textContent=now.toLocaleDateString('en-US',{timeZone:tz,weekday:'short',year:'numeric'}).toUpperCase().replace(',',' ·');
+  const parts=hm.split(':'), mins=(+parts[0])*60+(+parts[1])+(+s.slice(-2))/60, pct=mins/1440;
+  $('c-bar').style.width=(pct*100).toFixed(2)+'%'; $('c-pct').textContent='今日已过 '+Math.round(pct*100)+'%';
+  const left=1440-mins; $('c-left').textContent='还剩 '+Math.floor(left/60)+' 小时 '+Math.floor(left%60)+' 分';
+  $('mb-clock').textContent=now.toLocaleDateString('zh-CN',{timeZone:tz,month:'numeric',day:'numeric',weekday:'short'})+'  '+hm;
+  $('tz').textContent=tz.split('/').pop().replace('_',' ');
+  if(lastRead){ $('mb-dot').classList.toggle('off',!ext.writable); $('mb-sync').textContent=(fromServer?(liveSource?'实时 ':'文件快照 '):'手动导入 ')+lastRead.toLocaleTimeString('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false})+(ext.writable?' · 可完成':' · 只读'); }
+  updateTimerUI();
+}
+/* 专注计时 */
+const DUR=25*60*1000;
+function timerLeft(){ const tm=saved.timer; if(!tm||tm.id!==focusId)return DUR; return tm.running?Math.max(0,tm.left-(Date.now()-tm.at)):tm.left; }
+function updateTimerUI(){
+  const tm=saved.timer&&saved.timer.id===focusId?saved.timer:null, left=timerLeft();
+  if(tm&&tm.running&&left<=0){ saved.timer={id:focusId,left:0,running:false,at:Date.now()}; save(); toast('专注完成 · 去工作台勾选这一项'); }
+  const m=Math.floor(left/60000), s=Math.floor(left%60000/1000);
+  $('t-num').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  $('ring-p').style.strokeDashoffset=(163.36*(left/DUR)).toFixed(2);
+  const running=tm&&tm.running;
+  $('b-start').textContent=running?'暂停':(tm&&left<DUR&&left>0?'继续':'开始专注');
+  $('t-lab').textContent=running?'专注中 · 第 '+(Math.floor((DUR-left)/60000)+1)+' 分钟':(left===0?'本轮完成':'专注 25 分钟');
+  document.title=running?$('t-num').textContent+' · '+(tasks.find(x=>x.id===focusId)||{}).title:'Starlink · 桌面';
+}
+function toggleTimer(){
+  if(!focusId)return; let tm=saved.timer&&saved.timer.id===focusId?saved.timer:{id:focusId,left:DUR,running:false,at:Date.now()};
+  if(tm.left<=0)tm.left=DUR;
+  if(tm.running){ tm={id:focusId,left:timerLeft(),running:false,at:Date.now()}; } else { tm={...tm,running:true,at:Date.now()}; }
+  saved.timer=tm; save(); updateTimerUI();
+}
+let toastT=0;
+function toast(msg,action,err){ $('toast-t').textContent=msg; const el=$('toast'); el.classList.toggle('err',!!err); el.classList.toggle('act',!!action);
+  $('toast-b').textContent=action?action.label:''; $('toast-b').onclick=action?()=>{el.classList.remove('on','act');action.fn();}:null;
+  el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on','act'),action?6000:4200); }
+
+/* ═════════ 连接器扩展：状态、推送与写入 ═════════ */
+function updExt(){
+  const t=focusTask(), b=$('b-done'); if(!b)return;
+  if(!ext.writable){ b.textContent='去工作台 ↗'; b.className='btn'; b.title=ext.state==='none'?'在装有 Starlink 连接器的 Chrome 中打开本页即可直接完成':'连接器状态：'+ext.state; }
+  else if(t&&effDone(t)){ b.textContent='撤销完成'; b.className='btn done'; b.title='把这一项恢复为待办'; }
+  else { b.textContent='完成 ✓'; b.className='btn'; b.title='在 zzz 工作台把这一项标记为完成（↩）'; }
+  b.disabled=!!(t&&overrides.get(t.id)&&overrides.get(t.id).pending);
+}
+function applyExtStatus(s){ if(!s)return; ext.writable=s.writable===true; ext.state=s.state||'none'; updExt(); }
+function extSend(msg){
+  return new Promise(res=>{
+    const timer=setTimeout(()=>res({ok:false,error:'source_error'}),25000);
+    try{ chrome.runtime.sendMessage(ext.id,msg,r=>{ clearTimeout(timer); const e=chrome.runtime.lastError; res(e||!r?{ok:false,error:'no_extension'}:r); }); }
+    catch(e){ clearTimeout(timer); res({ok:false,error:'no_extension'}); }
+  });
+}
+async function connectExt(){
+  if(!(window.chrome&&chrome.runtime&&chrome.runtime.connect)){ ext.state='none'; ext.writable=false; updExt(); return; }
+  if(!ext.id){ try{ const r=await fetch('extension.json?t='+Date.now(),{cache:'no-store'}); ext.id=(await r.json()).extensionId||null; }catch(e){} }
+  if(!ext.id){ ext.state='unpaired'; updExt(); setTimeout(connectExt,15000); return; }
+  try{
+    const port=chrome.runtime.connect(ext.id); ext.port=port;
+    port.onMessage.addListener(m=>{ if(!m||typeof m!=='object')return;
+      if(m.type==='STARLINK_STATUS'||m.type==='STARLINK_SYNCED'){ applyExtStatus(m); if(m.type==='STARLINK_SYNCED')fetchData(); } });
+    port.onDisconnect.addListener(()=>{ void chrome.runtime.lastError; ext.port=null; ext.writable=false; ext.state='reconnecting'; updExt();
+      // 扩展后台闲置时会休眠并断开；重连会唤醒它。ID 变化（重新配对）时重新获取。
+      setTimeout(()=>{ ext.id=null; connectExt(); },3000); });
+  }catch(e){ ext.id=null; ext.state='none'; updExt(); setTimeout(connectExt,15000); }
+}
+async function setDone(t,completed,isUndo){
+  if(!t)return;
+  if(!ext.writable){ window.open(WORKBENCH,'_blank','noopener'); return; }
+  const cur=overrides.get(t.id); if(cur&&cur.pending)return;
+  overrides.set(t.id,{completed,at:Date.now(),pending:true});
+  if(completed)flash.set(t.id,performance.now());
+  renderPanel();
+  const r=await extSend({type:'SET_COMPLETED',taskId:t.id,completed});
+  if(r&&r.status)applyExtStatus(r.status);
+  if(r&&r.ok){
+    const o=overrides.get(t.id); if(o&&o.completed===completed)o.pending=false;
+    if(completed){
+      toast('已完成「'+(t.title.length>18?t.title.slice(0,17)+'…':t.title)+'」',{label:'撤销',fn:()=>setDone(t,false,true)});
+      setTimeout(()=>{ if(focusId===t.id){ const n=queue().find(x=>x.id!==t.id); if(n)select(n.id); } },1400);
+    } else toast(isUndo?'已撤销完成 · 和工作台一样，不会自动回到今日队列':'已恢复为待办');
+    setTimeout(fetchData,1800);
+  } else { overrides.delete(t.id); toast(ERR[r&&r.error]||ERR.source_error,null,true); }
+  renderPanel();
+}
+
+/* ═════════ 场景：三层画布 ═════════ */
+const scene=$('scene'), cvB=$('cv-back'), cvF=$('cv-front'), cvG=$('cv-gl');
+const cb=cvB.getContext('2d'), cf=cvF.getContext('2d');
+let W=0,H=0,DPR=1, cx=0, cy=0, SC=100;
+let yaw=-0.35, elev=0.30, yawV=0, dragging=false;
+const CAM=12, L=(()=>{const v=[-0.58,0.42,0.70],n=Math.hypot(...v);return v.map(x=>x/n)})();
+const mapR=r=>1.32+(clamp(r,1,8.6)-1)*0.25;
+const flash=new Map();
+let starfield=null, rockBig=null, rockMid=null;
+
+function toView(x,y,z){ const c=Math.cos(yaw),s=Math.sin(yaw),ce=Math.cos(elev),se=Math.sin(elev);
+  const X=x*c+z*s, Z=-x*s+z*c; return [X, y*ce-Z*se, Z*ce+y*se]; }
+function proj(v){ const s=CAM/(CAM-v[2]); return [cx+v[0]*s*SC, cy-v[1]*s*SC, s, v[2]]; }
+const P=(x,y,z)=>proj(toView(x,y,z));
+
+function resize(){
+  const r=scene.getBoundingClientRect(); W=r.width; H=r.height; DPR=Math.min(2,window.devicePixelRatio||1);
+  for(const c of [cvB,cvF,cvG]){ c.width=Math.round(W*DPR); c.height=Math.round(H*DPR); }
+  cb.setTransform(DPR,0,0,DPR,0,0); cf.setTransform(DPR,0,0,DPR,0,0);
+  cx=W*0.5; cy=H*0.52; SC=Math.min(W*0.5/3.08, H*0.98/2.5);
+  starfield=makeStarfield();
+  if(!rockBig){ rockBig=makeRock(560,380,7,1.0); rockMid=makeRock(300,260,23,0.85); }
+}
+
+/* 背景星空 */
+function makeStarfield(){
+  const c=mkCanvas(Math.round(W*DPR),Math.round(H*DPR)), x=c.getContext('2d'), R=rnd(77);
+  x.scale(DPR,DPR);
+  const g=x.createRadialGradient(W*0.55,H*0.5,0,W*0.55,H*0.5,Math.max(W,H)*0.8);
+  g.addColorStop(0,'#0a0f18'); g.addColorStop(0.55,'#05080d'); g.addColorStop(1,'#020306');
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  // 一条极淡的银河带
+  x.save(); x.translate(W*0.5,H*0.5); x.rotate(-0.42);
+  const band=x.createLinearGradient(0,-H*0.25,0,H*0.25); band.addColorStop(0,'rgba(120,140,180,0)'); band.addColorStop(.5,'rgba(120,140,180,.045)'); band.addColorStop(1,'rgba(120,140,180,0)');
+  x.fillStyle=band; x.fillRect(-W,-H*0.25,W*2,H*0.5); x.restore();
+  const n=Math.round(W*H/900);
+  for(let i=0;i<n;i++){ const px=R()*W, py=R()*H, b=Math.pow(R(),3.2), r=0.35+b*1.1;
+    x.fillStyle='rgba('+(R()<.15?'255,226,196':R()<.3?'196,218,255':'235,240,255')+','+(0.18+b*0.8).toFixed(3)+')';
+    x.beginPath(); x.arc(px,py,r,0,7); x.fill(); }
+  return c;
+}
+
+/* 程序化岩石（预渲染，带法线光照） */
+function makeRock(w,h,seed,rough){
+  const R=rnd(seed), perm=new Uint8Array(512); const p=[...Array(256).keys()].sort(()=>R()-.5); for(let i=0;i<512;i++)perm[i]=p[i&255];
+  const fade=t=>t*t*(3-2*t), hsh=(i,j)=>perm[(perm[i&255]+j)&255]/255;
+  const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=fade(x-i),fy=fade(y-j);
+    const a=hsh(i,j),b=hsh(i+1,j),c=hsh(i,j+1),d=hsh(i+1,j+1);return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy;};
+  const fbm=(x,y)=>{let s=0,a=.5;for(let k=0;k<6;k++){s+=a*vn(x,y);x=x*2.07+3.1;y=y*2.07+1.7;a*=.5;}return s;};
+  const ph=Array.from({length:6},()=>R()*6.283);
+  const bound=t=>1+0.13*Math.sin(t*2+ph[0])+0.09*Math.sin(t*3+ph[1])+0.06*Math.sin(t*5+ph[2])+0.035*Math.sin(t*9+ph[3]);
+  const c=mkCanvas(w,h), x=c.getContext('2d'), img=x.createImageData(w,h), D=img.data;
+  const rx=w*0.40, ry=h*0.40, ox=w/2, oy=h/2;
+  const height=(u,v)=>{const rho=Math.hypot(u,v),th=Math.atan2(v,u),q=rho/bound(th);const dome=q<1?Math.sqrt(1-q*q):0;
+    return dome*0.9+ (fbm(u*3.2,v*3.2)-0.5)*0.55*rough + (fbm(u*11,v*11)-0.5)*0.16*rough;};
+  const e=0.006;
+  for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+    const u=(px-ox)/rx, v=(py-oy)/ry, rho=Math.hypot(u,v), th=Math.atan2(v,u), q=rho/bound(th);
+    if(q>1.02)continue;
+    const h0=height(u,v), hx=height(u+e,v)-h0, hy=height(u,v+e)-h0;
+    let nx=-hx/e*0.22, ny=hy/e*0.22, nz=1; const nl=Math.hypot(nx,ny,nz); nx/=nl;ny/=nl;nz/=nl;
+    let lam=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
+    const cav=clamp(0.55+(fbm(u*7,v*7)-0.5)*1.4,0.25,1.1);
+    let sh=(0.05+0.95*Math.pow(lam,1.35))*cav;
+    const rim=Math.pow(clamp(q,0,1),5)*0.35; sh*=1-rim;
+    const g=clamp(sh*205,0,255), i=(py*w+px)*4;
+    D[i]=g*1.0; D[i+1]=g*0.99; D[i+2]=g*0.97; D[i+3]=clamp((1.02-q)*60,0,1)*255;
+  }
+  x.putImageData(img,0,0); return c;
+}
+
+/* ═════════ 星环 / 碎石带 ═════════ */
+const belt=(()=>{const R=rnd(4242),dust=[],rocks=[];
+  for(let i=0;i<2200;i++){ const a=R()*6.283, w=R()+R()-1; dust.push({a, r:3.42+w*0.32+(R()-.5)*0.12, y:(R()-.5)*0.05*(1+Math.abs(w)), b:0.25+Math.pow(R(),2)*0.75, s:0.5+Math.pow(R(),5)*1.6}); }
+  for(let i=0;i<90;i++){ const a=R()*6.283, w=R()+R()-1, n=6+Math.floor(R()*4), pts=[];
+    for(let k=0;k<n;k++){const t=k/n*6.283;pts.push([Math.cos(t)*(0.7+R()*0.45),Math.sin(t)*(0.65+R()*0.45)]);}
+    rocks.push({a, r:3.42+w*0.3, y:(R()-.5)*0.06, size:0.018+Math.pow(R(),3)*0.06, pts, rot:R()*6.283, spin:(R()-.5)*0.4, tone:0.5+R()*0.4}); }
+  return {dust,rocks};})();
+
+/* ═════════ 空间站（软件渲染的低多边形） ═════════ */
+const station=(()=>{const Q=[];
+  const quad=(a,b,c,d,col,two)=>Q.push({v:[a,b,c,d],col,two:!!two});
+  // 轮环：矩形截面
+  const N=44, R0=1, t=0.075, w=0.11;
+  for(let i=0;i<N;i++){ const a0=i/N*6.283, a1=(i+1)/N*6.283, c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    const ro=R0+t, ri=R0-t, tone=i%4===0?0.72:i%2?0.9:0.84;
+    const o=(c,s,r,z)=>[c*r,s*r,z];
+    quad(o(c0,s0,ro,-w),o(c1,s1,ro,-w),o(c1,s1,ro,w),o(c0,s0,ro,w),[tone,tone,tone*1.01]);         // 外
+    quad(o(c0,s0,ri,w),o(c1,s1,ri,w),o(c1,s1,ri,-w),o(c0,s0,ri,-w),[tone*.8,tone*.8,tone*.82]);  // 内
+    quad(o(c0,s0,ri,w),o(c0,s0,ro,w),o(c1,s1,ro,w),o(c1,s1,ri,w),[tone*.95,tone*.95,tone*.95]);  // 前
+    quad(o(c1,s1,ri,-w),o(c1,s1,ro,-w),o(c0,s0,ro,-w),o(c0,s0,ri,-w),[tone*.95,tone*.95,tone*.95]); }
+  const box=(x0,x1,y0,y1,z0,z1,col)=>{
+    quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],col); quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],col);
+    quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],col); quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],col);
+    quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],col); quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],col); };
+  // 轮辐（4 根）
+  for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4; const rot=(p)=>[p[0]*Math.cos(a)-p[1]*Math.sin(a),p[0]*Math.sin(a)+p[1]*Math.cos(a),p[2]];
+    const s0=Q.length; box(0.12,R0-t,-0.018,0.018,-0.018,0.018,[0.7,0.7,0.72]); for(let i=s0;i<Q.length;i++)Q[i].v=Q[i].v.map(rot); }
+  // 中心枢纽：圆柱
+  const M=14, hr=0.12, hz=0.62;
+  for(let i=0;i<M;i++){ const a0=i/M*6.283,a1=(i+1)/M*6.283; const tone=i%3===0?0.66:0.86;
+    quad([Math.cos(a0)*hr,Math.sin(a0)*hr,hz],[Math.cos(a0)*hr,Math.sin(a0)*hr,-hz],[Math.cos(a1)*hr,Math.sin(a1)*hr,-hz],[Math.cos(a1)*hr,Math.sin(a1)*hr,hz],[tone,tone,tone]); }
+  for(const z of [hz,-hz]) for(let i=0;i<M;i+=2){ const a0=i/M*6.283,a1=(i+2)/M*6.283;
+    const f=z>0?(p)=>p:(p)=>[p[0],p[1],p[2]];
+    quad(f([0,0,z]),f([0,0,z]),f([Math.cos(a0)*hr,Math.sin(a0)*hr,z]),f([Math.cos(a1)*hr,Math.sin(a1)*hr,z]),[0.62,0.62,0.64],true); }
+  // 模块舱
+  box(-0.17,0.17,-0.17,0.17,0.36,0.52,[0.78,0.78,0.8]); box(-0.15,0.15,-0.15,0.15,-0.5,-0.34,[0.78,0.78,0.8]);
+  // 桁架 + 太阳能板（两侧，分格）
+  for(const sg of [1,-1]){
+    box(-0.02,0.02,-0.02,0.02,sg>0?hz:-1.75,sg>0?1.75:-hz,[0.55,0.55,0.57]);
+    for(let gi=0;gi<4;gi++)for(let gj=0;gj<2;gj++){
+      const z0=sg*(0.86+gi*0.22), z1=sg*(0.86+gi*0.22+0.2), y0=0.04+gj*0.26, y1=y0+0.24;
+      for(const yy of [[y0,y1],[-y1,-y0]]) quad([0,yy[0],z0],[0,yy[0],z1],[0,yy[1],z1],[0,yy[1],z0],[0.14,0.22,0.42],true);
+    }
+  }
+  return Q;})();
+let stationSpin=0;
+function drawStation(ctx,pos,scale,time,layerFront){
+  // 局部坐标 → 世界坐标：先自转轮环，再给整体一个斜角
+  const sp=stationSpin, cs=Math.cos(sp), ss=Math.sin(sp);
+  const ay=0.95, ax=0.38, cy_=Math.cos(ay), sy_=Math.sin(ay), cx_=Math.cos(ax), sx_=Math.sin(ax);
+  const tf=(p,spin)=>{ let x=p[0],y=p[1],z=p[2];
+    if(spin){const X=x*cs-y*ss,Y=x*ss+y*cs;x=X;y=Y;}
+    let Y=y*cx_-z*sx_, Z=y*sx_+z*cx_; y=Y; z=Z;
+    const X=x*cy_+z*sy_; Z=-x*sy_+z*cy_; return [X,y,Z]; };
+  const out=[];
+  for(let qi=0;qi<station.length;qi++){ const q=station[qi], spin=qi<44*4+24;  // 轮环和轮辐随轮转动
+    const wv=q.v.map(p=>{const r=tf(p,spin);return toView(pos[0]+r[0]*scale,pos[1]+r[1]*scale,pos[2]+r[2]*scale);});
+    // 法线（视图空间）
+    const a=wv[0],b=wv[1],c=wv[2],d=wv[3];
+    let ux=c[0]-a[0],uy=c[1]-a[1],uz=c[2]-a[2], vx=d[0]-b[0],vy=d[1]-b[1],vz=d[2]-b[2];
+    let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const nl=Math.hypot(nx,ny,nz)||1; nx/=nl;ny/=nl;nz/=nl;
+    const mx=(a[0]+c[0])/2,my=(a[1]+c[1])/2,mz=(a[2]+c[2])/2;
+    let facing=nx*(-mx)+ny*(-my)+nz*(CAM-mz);
+    if(facing<0){ if(!q.two)continue; nx=-nx;ny=-ny;nz=-nz; }
+    const lam=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
+    out.push({p:wv.map(proj),z:mz,lam,col:q.col,panel:q.col[2]>q.col[0]*1.5,spec:Math.pow(Math.max(0,nz*0.0+ (2*lam*nz-L[2])),24)});
+  }
+  out.sort((m,n)=>m.z-n.z);
+  for(const o of out){
+    let base=o.col; if(o.panel&&clay>0){ const g=0.78; base=[base[0]+(g-base[0])*clay,base[1]+(g-base[1])*clay,base[2]+(g-base[2])*clay]; }
+    const amb=o.panel?0.32:0.13, k=amb+0.95*o.lam;
+    let r=base[0]*k*255, g=base[1]*k*255, b=base[2]*k*255;
+    if(o.panel&&clay<1){ const sp=o.spec*120*(1-clay); r+=sp*0.6; g+=sp*0.8; b+=sp; }
+    ctx.fillStyle='rgb('+(r|0)+','+(g|0)+','+(b|0)+')';
+    ctx.strokeStyle=ctx.fillStyle; ctx.lineWidth=0.6;
+    ctx.beginPath(); ctx.moveTo(o.p[0][0],o.p[0][1]); for(let i=1;i<4;i++)ctx.lineTo(o.p[i][0],o.p[i][1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // 航行灯
+  const blink=(Math.sin(time*3.2)>0.6);
+  if(blink){ const w=proj(toView(pos[0],pos[1]+0.0,pos[2])); ctx.fillStyle='rgba(255,90,70,.9)'; ctx.beginPath(); ctx.arc(w[0],w[1]-1,1.4,0,7); ctx.fill(); }
+}
+
+/* ═════════ 星球：WebGL 着色器 ═════════ */
+const gl=cvG.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:false});
+let prog=null,U={};
+if(gl){
+  const vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const fs=`precision highp float;
+  uniform vec2 uRes,uC; uniform float uR,uT,uClay,uElev,uYaw; uniform vec3 uL;
+  float hash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+    return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  float fbm(vec3 p){float a=.5,s=0.;for(int k=0;k<6;k++){s+=a*noise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+  vec3 rotA(vec3 p,vec3 ax,float a){return p*cos(a)+cross(ax,p)*sin(a)+ax*dot(ax,p)*(1.-cos(a));}
+  void main(){
+    vec2 fc=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
+    vec2 d=(fc-uC)/uR; d.y=-d.y; float r2=dot(d,d), r=sqrt(r2);
+    if(r>1.12){gl_FragColor=vec4(0.);return;}
+    // 大气辉光
+    vec2 dn=d/max(r,1e-4); float side=dot(vec3(dn,0.),uL);
+    float h=clamp((r-1.)/0.11,0.,1.);
+    float atA=pow(1.-h,2.6)*smoothstep(-0.55,0.75,side+0.15)*0.85*(1.-uClay*0.9);
+    vec4 atm=vec4(vec3(0.33,0.6,1.0)*atA,atA);
+    float edge=clamp((1.-r)*uR,0.,1.);
+    if(edge<=0.){gl_FragColor=atm;return;}
+    vec3 n=vec3(d,sqrt(max(0.,1.-r2)));
+    // 视图 → 星球本地坐标（抵消俯仰，再自转）
+    vec3 p=n; float ce=cos(uElev),se=sin(uElev);
+    p=vec3(p.x, p.y*ce+p.z*se, -p.y*se+p.z*ce);
+    float sp=uYaw+uT*0.012; p=vec3(p.x*cos(sp)-p.z*sin(sp),p.y,p.x*sin(sp)+p.z*cos(sp));
+    p=vec3(p.x, p.y*cos(.28)-p.z*sin(.28), p.y*sin(.28)+p.z*cos(.28));
+    // 两个气旋：绕中心旋转
+    vec3 q=p;
+    vec3 c1=normalize(vec3(0.55,0.32,0.78)); float d1=acos(clamp(dot(q,c1),-1.,1.)); q=rotA(q,c1,3.8*exp(-d1*2.6));
+    vec3 c2=normalize(vec3(-0.6,-0.42,-0.5)); float d2=acos(clamp(dot(q,c2),-1.,1.)); q=rotA(q,c2,-4.5*exp(-d2*3.6));
+    vec3 s=vec3(q.x*1.3,q.y*5.4,q.z*1.3);
+    float w=fbm(s*1.15+vec3(uT*0.004,0.,0.));
+    float cl=fbm(s*2.1+vec3(w*2.2,w*1.3,0.)+vec3(0.,0.,uT*0.006));
+    cl=smoothstep(0.33,0.66,cl);
+    float fine=fbm(q*11.+w*2.);
+    cl=clamp(cl+(fine-0.5)*0.5*cl,0.,1.);
+    cl*=smoothstep(0.015,0.07,d1);                         // 气旋眼
+    float band=0.5+0.5*sin(p.y*9.+w*4.);
+    cl=clamp(cl+band*0.18*smoothstep(0.15,0.8,abs(p.y)),0.,1.);
+    vec3 ocean=mix(vec3(0.02,0.07,0.15),vec3(0.07,0.22,0.38),fbm(q*3.3));
+    vec3 cloudC=mix(vec3(0.58,0.66,0.76),vec3(0.96,0.97,0.99),smoothstep(0.2,1.,cl)*0.9+fine*0.1);
+    vec3 col=mix(ocean,cloudC,cl);
+    float ndl=dot(n,uL);
+    float day=smoothstep(-0.18,0.5,ndl);
+    col*=0.025+1.08*day*(0.5+0.5*max(ndl,0.));
+    float spec=pow(max(dot(reflect(-uL,n),vec3(0,0,1)),0.),40.)*(1.-cl)*day;
+    col+=spec*vec3(0.55,0.68,0.85)*0.55;
+    float fr=pow(1.-n.z,2.6);
+    col+=vec3(0.22,0.46,0.9)*fr*(0.08+0.9*day)*0.8;
+    // 白模：光滑的灰色球体
+    float cs=0.05+0.92*pow(smoothstep(-0.15,1.0,ndl),1.1);
+    vec3 cly=vec3(0.80,0.80,0.81)*cs+fr*0.04*day;
+    col=mix(col,cly,uClay);
+    vec4 body=vec4(col,1.);
+    gl_FragColor=body*edge+atm*(1.-edge);
+  }`;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o;};
+  prog=gl.createProgram(); gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(prog); gl.useProgram(prog);
+  const buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(prog,'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  for(const k of ['uRes','uC','uR','uT','uClay','uElev','uYaw','uL'])U[k]=gl.getUniformLocation(prog,k);
+}
+function drawPlanet(t){
+  if(!gl)return;
+  gl.viewport(0,0,cvG.width,cvG.height); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const s=CAM/Math.sqrt(CAM*CAM-1);
+  gl.uniform2f(U.uRes,cvG.width,cvG.height); gl.uniform2f(U.uC,cx*DPR,cy*DPR); gl.uniform1f(U.uR,SC*s*DPR);
+  gl.uniform1f(U.uT,t); gl.uniform1f(U.uClay,clay); gl.uniform1f(U.uElev,elev); gl.uniform1f(U.uYaw,yaw); gl.uniform3f(U.uL,L[0],L[1],L[2]);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+if(!gl){ /* 无 WebGL：退化为 2D 渐变球 */ }
+
+/* ═════════ 星点精灵 ═════════ */
+function sprite(rgb){ const c=mkCanvas(64,64),x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.12,'rgba('+rgb+',.95)'); g.addColorStop(0.32,'rgba('+rgb+',.28)'); g.addColorStop(1,'rgba('+rgb+',0)');
+  x.fillStyle=g; x.fillRect(0,0,64,64); return c; }
+const SP_B=sprite(BLUE), SP_G=sprite(GOLD);
+let hits=[], hoverId=null;
+
+/* ═════════ 渲染循环 ═════════ */
+let t0=performance.now(), last=t0;
+function frame(now){
+  const t=(now-t0)/1000, dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(!dragging){ yaw+=0.006*dt+yawV; yawV*=0.94; }
+  clay+=(clayTarget-clay)*Math.min(1,dt*4);
+  stationSpin+=dt*0.09;
+  cb.clearRect(0,0,W,H); cf.clearRect(0,0,W,H);
+  if(starfield) cb.drawImage(starfield,0,0,W,H);
+
+  // 轨道线
+  for(let k=1;k<=8;k++){ const R=mapR(k), sel=focusTask()&&focusTask().star&&focusTask().star.orbit===k;
+    const al=sel?0.28:0.045+(8-k)*0.006;
+    let prev=null;
+    for(let i=0;i<=160;i++){ const a=i/160*6.283, v=toView(R*Math.cos(a),0,-R*Math.sin(a)), p=proj(v);
+      if(prev){ const ctx=(v[2]+prev[3])/2>=0?cf:cb; ctx.strokeStyle='rgba('+(sel?BLUE:'200,215,235')+','+(al*(ctx===cb?0.7:1)).toFixed(3)+')'; ctx.lineWidth=sel?1:0.7;
+        ctx.beginPath(); ctx.moveTo(prev[0],prev[1]); ctx.lineTo(p[0],p[1]); ctx.stroke(); }
+      prev=p; }
+  }
+  // 方位标签
+  cb.font='500 9.5px '+getComputedStyle(document.body).getPropertyValue('--mono'); cf.font=cb.font;
+  for(const [k,ang] of Object.entries(SECTOR_ANGLE)){ const a=ang*Math.PI/180, R=mapR(8)+0.16;
+    const v=toView(R*Math.cos(a),0,-R*Math.sin(a)), p=proj(v), ctx=v[2]>=0?cf:cb;
+    const has=stars.some(s=>s.assessment&&s.assessment.sector===k);
+    ctx.fillStyle='rgba(220,230,245,'+(has?0.5:0.2)*(v[2]>=0?1:0.75)+')'; ctx.textAlign='center';
+    ctx.fillText(SECTORS[k][1],p[0],p[1]+3); }
+
+  // 碎石带
+  const bs=t*0.012;
+  for(const d of belt.dust){ const a=d.a+bs*(3.4/d.r), v=toView(d.r*Math.cos(a),d.y,-d.r*Math.sin(a)), p=proj(v), ctx=v[2]>=0?cf:cb;
+    const lit=0.55+0.45*Math.max(0,-Math.cos(a+yaw+0.7)); const al=d.b*lit*(v[2]>=0?0.85:0.55);
+    ctx.fillStyle='rgba(205,208,214,'+al.toFixed(3)+')'; const sz=d.s*p[2]; ctx.fillRect(p[0],p[1],sz,sz); }
+  for(const r of belt.rocks){ const a=r.a+bs*(3.4/r.r), v=toView(r.r*Math.cos(a),r.y,-r.r*Math.sin(a)), p=proj(v), ctx=v[2]>=0?cf:cb;
+    const sz=r.size*SC*p[2], rot=r.rot+t*r.spin; ctx.save(); ctx.translate(p[0],p[1]); ctx.rotate(rot);
+    const g=ctx.createLinearGradient(-sz,-sz,sz,sz); const tn=r.tone*(v[2]>=0?1:0.7);
+    g.addColorStop(0,'rgba('+(200*tn|0)+','+(200*tn|0)+','+(204*tn|0)+',1)'); g.addColorStop(1,'rgba('+(40*tn|0)+','+(40*tn|0)+','+(44*tn|0)+',1)');
+    ctx.fillStyle=g; ctx.beginPath(); r.pts.forEach((q,i)=>i?ctx.lineTo(q[0]*sz,q[1]*sz):ctx.moveTo(q[0]*sz,q[1]*sz)); ctx.closePath(); ctx.fill(); ctx.restore(); }
+
+  // 空间站
+  const sa=4.1-yaw, sr=2.4, spos=[sr*Math.cos(sa), 0.42+Math.sin(t*0.5)*0.02, -sr*Math.sin(sa)];
+  const sv=toView(...spos);
+  drawStation(sv[2]>=0?cf:cb, spos, 0.36, t);
+
+  // 任务星点
+  hits=[]; const ft=focusTask();
+  const ordered=stars.map(s=>{const a=s.star.displayAngle*Math.PI/180,R=mapR(s.star.displayRadius);return {s,v:toView(R*Math.cos(a),0.0,-R*Math.sin(a))};}).sort((a,b)=>a.v[2]-b.v[2]);
+  for(const {s,v} of ordered){ const p=proj(v), ctx=v[2]>=0?cf:cb, lit=effDone(s);
+    const imp=s.assessment?s.assessment.i:1, base=(7+imp*3.2)*p[2];
+    const f=flash.get(s.id), fk=f?Math.max(0,1-(now-f)/2400):0;
+    const tw=1+Math.sin(t*1.6+s.star.displayAngle)*0.08;
+    const sz=base*tw*(1+fk*2.2)*(s.id===hoverId?1.35:1);
+    ctx.globalAlpha=v[2]>=0?1:0.7;
+    ctx.drawImage(lit?SP_G:SP_B,p[0]-sz*2,p[1]-sz*2,sz*4,sz*4);
+    ctx.globalAlpha=1;
+    hits.push({id:s.id,x:p[0],y:p[1],r:Math.max(9,sz*1.1),back:v[2]<0});
+    if(ft&&ft.id===s.id){ // 选中：脉冲环 + 引线标签
+      const pr=(t*0.8)%1; ctx.strokeStyle='rgba('+(lit?GOLD:BLUE)+','+(0.6*(1-pr)).toFixed(3)+')'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(p[0],p[1],sz*0.9+pr*22,0,7); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(p[0],p[1],sz*0.95+4,0,7); ctx.stroke();
+      const lx=p[0]+28, ly=p[1]-34;
+      cf.strokeStyle='rgba(255,255,255,.35)'; cf.beginPath(); cf.moveTo(p[0]+sz*0.7,p[1]-sz*0.7); cf.lineTo(lx,ly); cf.lineTo(lx+14,ly); cf.stroke();
+      cf.textAlign='left'; cf.fillStyle='rgba(255,255,255,.92)'; cf.font='500 12.5px '+getComputedStyle(document.body).fontFamily;
+      const title=s.title.length>22?s.title.slice(0,21)+'…':s.title; cf.shadowColor='rgba(0,0,0,.85)'; cf.shadowBlur=8; cf.fillText(title,lx+20,ly+4);
+      cf.font='500 9.5px '+getComputedStyle(document.body).getPropertyValue('--mono'); cf.fillStyle='rgba(220,230,245,.5)';
+      cf.fillText('R'+s.star.orbit+' · '+(SECTORS[s.assessment.sector]||[s.assessment.sector])[1]+' · '+(lit?'LIT':'PENDING'),lx+20,ly+19); cf.shadowBlur=0; }
+  }
+  // 前景岩石
+  if(rockMid){ const w=W*0.13, h=w*rockMid.height/rockMid.width; cf.save(); cf.translate(cx+SC*1.05, cy-SC*1.35+Math.sin(t*0.3)*4); cf.rotate(0.3+t*0.01);
+    cf.drawImage(rockMid,-w/2,-h/2,w,h); cf.restore(); }
+  if(rockBig){ const w=W*0.42, h=w*rockBig.height/rockBig.width; cf.save(); cf.translate(W*0.06+Math.sin(t*0.2)*3, H*0.96); cf.rotate(-0.18);
+    cf.globalAlpha=1; cf.drawImage(rockBig,-w/2,-h/2,w,h); cf.restore(); }
+  // 暗角
+  const vg=cf.createRadialGradient(W*0.55,H*0.5,Math.min(W,H)*0.45,W*0.55,H*0.5,Math.max(W,H)*0.82);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.55)'); cf.fillStyle=vg; cf.fillRect(0,0,W,H);
+
+  drawPlanet(t);
+  requestAnimationFrame(frame);
+}
+const focusTask=()=>tasks.find(x=>x.id===focusId)||null;
+
+/* ═════════ 交互 ═════════ */
+let dx0=0,yaw0=0,moved=false, lastX=0;
+scene.addEventListener('pointerdown',e=>{ if(e.target.closest('#seg'))return; dragging=true; moved=false; dx0=e.clientX; lastX=e.clientX; yaw0=yaw; scene.classList.add('drag'); scene.setPointerCapture(e.pointerId); });
+scene.addEventListener('pointermove',e=>{
+  const r=scene.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  if(dragging){ const d=e.clientX-dx0; if(Math.abs(d)>3)moved=true; yaw=yaw0+d*0.004; yawV=(e.clientX-lastX)*0.0006; lastX=e.clientX; }
+  let best=null,bd=1e9; for(const h of hits){ const d=Math.hypot(h.x-mx,h.y-my); if(d<h.r&&d<bd){bd=d;best=h;} }
+  hoverId=best?best.id:null; const tip=$('tip');
+  if(best&&!dragging){ const s=tasks.find(x=>x.id===best.id), a=s.assessment;
+    tip.innerHTML='<b></b><span></span>'; tip.querySelector('b').textContent=s.title;
+    tip.querySelector('span').textContent='R'+s.star.orbit+' · '+(SECTORS[a.sector]||[a.sector])[0]+' · U'+a.u+' I'+a.i+' B'+a.b+(effDone(s)?' · 已完成':'');
+    tip.style.left=Math.min(W-270,mx+16)+'px'; tip.style.top=(my+14)+'px'; tip.classList.add('on'); scene.style.cursor='pointer'; }
+  else { tip.classList.remove('on'); scene.style.cursor=''; }
+});
+const endDrag=e=>{ if(!dragging)return; dragging=false; scene.classList.remove('drag'); if(!moved&&hoverId)select(hoverId); };
+scene.addEventListener('pointerup',endDrag); scene.addEventListener('pointercancel',endDrag);
+scene.addEventListener('wheel',e=>{ elev=clamp(elev+e.deltaY*0.0006,0.12,0.62); e.preventDefault(); },{passive:false});
+
+function setClay(v){ clayTarget=v; saved.clay=!!v; save(); document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',+b.dataset.m===v)); }
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setClay(+b.dataset.m));
+$('mb-view').onclick=()=>setClay(clayTarget?0:1);
+$('mb-focus').onclick=toggleTimer; $('b-start').onclick=toggleTimer;
+$('b-reset').onclick=()=>{ saved.timer=null; save(); updateTimerUI(); };
+$('b-done').onclick=()=>{ const t=focusTask(); if(t)setDone(t,!effDone(t)); };
+$('mb-file').onclick=()=>$('file').click(); $('pick').onclick=()=>$('file').click();
+$('file').onchange=async e=>{ const f=e.target.files[0]; if(!f)return; try{ ingest(JSON.parse(await f.text()),'file'); }catch(err){ toast('无法读取：'+err.message); } e.target.value=''; };
+window.addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on');});
+window.addEventListener('drop',async e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f)return; try{ingest(JSON.parse(await f.text()),'file');}catch(err){toast('无法读取：'+err.message);} });
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.code==='Space'){e.preventDefault();toggleTimer();}
+  if(e.key==='c'||e.key==='C')setClay(clayTarget?0:1);
+  if(e.key==='Enter'&&!e.metaKey&&!e.ctrlKey){ const t=focusTask(); if(t&&ext.writable&&!effDone(t)){ e.preventDefault(); setDone(t,true); } }
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); const q=queue(); if(!q.length)return; let i=q.findIndex(x=>x.id===focusId); i=(i+(e.key==='ArrowDown'?1:-1)+q.length)%q.length; select(q[i].id);
+    const el=document.querySelector('.q.on'); el&&el.scrollIntoView({block:'nearest'}); }
+});
+window.addEventListener('resize',resize);
+
+/* ═════════ 启动 ═════════ */
+resize(); setClay(clayTarget); tickClock(); setInterval(tickClock,1000); requestAnimationFrame(frame);
+(async()=>{ const ok=await fetchData(); if(!ok){ $('drop').classList.add('on'); } else { setInterval(fetchData,15000); connectExt(); } })();
+window.__desk={ingest,select,setDone,applyExtStatus,ext,overrides};
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,9 @@
 export const SOURCE_ORIGIN = 'https://zzz-to-do.hszzha96.chatgpt.site';
 export const SOURCE_URL = SOURCE_ORIGIN + '/api/tasks';
 export const LOCAL_ORIGIN = 'http://127.0.0.1:8766';
+export const DESKTOP_ORIGIN = 'http://127.0.0.1:8771';
+export const WRITE_LIMIT_PER_MINUTE = 12;
+const WRITE_STATES = new Set(['not_ready', 'busy', 'rate_limited', 'source_closed', 'source_error', 'login_required', 'task_missing', 'conflict', 'account_changed', 'invalid_request', 'unsupported']);
 export const SESSION_KEY = 'starlinkReadonlySessionV1';
 export const DEVICE_KEY = 'starlinkRememberedDeviceV1';
 export const ALARM_NAME = 'starlink-readonly-poll';
@@ -19,6 +22,36 @@ export function isSourceSender(sender, extensionId) {
 }
 export function isPopupSender(sender, extensionId) {
   return Boolean(sender && sender.id === extensionId && !sender.tab && sender.url === `chrome-extension://${extensionId}/popup.html`);
+}
+// Only a top-level page served by the local desktop server may ask for a write.
+export function isDesktopSender(sender) {
+  try {
+    return Boolean(sender && !sender.id && sender.origin === DESKTOP_ORIGIN && new URL(sender.url).origin === DESKTOP_ORIGIN &&
+      (sender.frameId === undefined || sender.frameId === 0));
+  } catch (_) { return false; }
+}
+// Starlink IDs look like "zzz-to-do:<namespace>::<source id>"; the source only knows the last part.
+export function sourceTaskId(value) {
+  if (typeof value !== 'string' || value.length > 300) return null;
+  let raw = value;
+  if (value.includes('::')) {
+    if (!value.startsWith('zzz-to-do:')) return null;
+    raw = value.slice(value.lastIndexOf('::') + 2);
+  }
+  return /^[A-Za-z0-9_-]{1,128}$/.test(raw) ? raw : null;
+}
+export function validateDesktopMessage(message) {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) return null;
+  const keys = Object.keys(message).sort().join(',');
+  if (message.type === 'STATUS' && keys === 'type') return {type: 'STATUS'};
+  if (message.type === 'SET_COMPLETED' && keys === 'completed,taskId,type' && typeof message.completed === 'boolean') {
+    const taskId = sourceTaskId(message.taskId);
+    if (taskId) return {type: 'SET_COMPLETED', taskId, completed: message.completed};
+  }
+  return null;
+}
+export function desktopStatus(status) {
+  return {state: status?.state || 'pairing_required', lastSyncedAt: status?.lastSyncedAt || null, writable: status?.state === 'synced'};
 }
 export function validateSnapshot(packet) {
   if (!packet || packet.sourceUrl !== SOURCE_URL || typeof packet.capturedAt !== 'string' ||
@@ -45,8 +78,9 @@ export function createDebouncer(callback, {setTimer = setTimeout, clearTimer = c
   };
 }
 
-export function createConnector({session, persistent, fetchLocal, queryTabs, getTab, createSourceTab, sendRead, now = () => Date.now(), randomId = () => crypto.randomUUID()}) {
+export function createConnector({session, persistent, fetchLocal, queryTabs, getTab, createSourceTab, sendRead, sendWrite, onStatus, now = () => Date.now(), randomId = () => crypto.randomUUID()}) {
   let state = {state: 'pairing_required'}, epoch = 0, running = null, queued = false, pairingEpoch = null;
+  let writing = false, writeTimes = [];
   let openingTab = null;
   const localControllers = new Set();
   let saveChain = Promise.resolve();
@@ -321,7 +355,43 @@ export function createConnector({session, persistent, fetchLocal, queryTabs, get
       do { queued = false; await cycle(); } while (queued);
       return publicStatus();
     })().finally(() => { running = null; });
+    if (onStatus) void running.then(status => { try { onStatus(status); } catch (_) {} }, () => {});
     return running;
+  }
+  // Completion write: only after pairing, account approval and a successful
+  // sync; re-checks the local grant first and always names the approved
+  // account so the tab refuses to write into a different one.
+  async function requestCompletion({taskId, completed} = {}) {
+    await ready;
+    const fail = error => ({ok: false, error: WRITE_STATES.has(error) ? error : 'source_error', status: publicStatus()});
+    if (!sendWrite) return fail('unsupported');
+    if (typeof taskId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(taskId) || typeof completed !== 'boolean') return fail('invalid_request');
+    if (pairingEpoch !== null || writing) return fail('busy');
+    if (!paired() || !state.sourceUserId || state.state !== 'synced') return fail('not_ready');
+    const t = now(); writeTimes = writeTimes.filter(x => t - x < 60000);
+    if (writeTimes.length >= WRITE_LIMIT_PER_MINUTE) return fail('rate_limited');
+    writing = true; writeTimes.push(t);
+    try {
+      const ownEpoch = epoch, token = state.token, expectedUserId = state.sourceUserId;
+      if (!await checkAuthorization(ownEpoch, token)) return fail('not_ready');
+      let tab;
+      try { tab = await chooseTab(); } catch (_) { tab = null; }
+      if (ownEpoch !== epoch || !paired()) return fail('not_ready');
+      if (!tab) return fail('source_closed');
+      const requestId = randomId();
+      let result;
+      try { result = await sendWrite(tab.id, {type: 'STARLINK_WRITE_COMPLETION', requestId, taskId, completed, expectedUserId}); }
+      catch (_) { return fail('source_error'); }
+      if (!result || result.requestId !== requestId) return fail('source_error');
+      if (!result.ok) {
+        if (result.state === 'account_changed' && ownEpoch === epoch) await reset('account_changed');
+        return fail(result.state);
+      }
+      // The source has changed (or already matched). Read it back right away so
+      // the local ledger, not this reply, stays the record of what happened.
+      void requestRead();
+      return {ok: true, unchanged: result.unchanged === true, completed, status: publicStatus()};
+    } finally { writing = false; }
   }
   async function sourceHint(sender, extensionId) {
     await ready;
@@ -341,6 +411,6 @@ export function createConnector({session, persistent, fetchLocal, queryTabs, get
     for (const controller of localControllers) controller.abort();
     await persist(); return true;
   }
-  return Object.freeze({ready, pair, reset, disconnect, forgetDevice, browserStartup, requestRead, selectSource, sourceHint, tabChanged, tabClosed,
+  return Object.freeze({ready, pair, reset, disconnect, forgetDevice, browserStartup, requestRead, requestCompletion, selectSource, sourceHint, tabChanged, tabClosed,
     status: async () => { await ready; return publicStatus(); }});
 }

@@ -1,4 +1,4 @@
-import {createConnector, isPopupSender, isSourcePage, ALARM_NAME, SOURCE_ORIGIN} from './connector-core.mjs';
+import {createConnector, isPopupSender, isSourcePage, isDesktopSender, validateDesktopMessage, desktopStatus, ALARM_NAME, SOURCE_ORIGIN} from './connector-core.mjs';
 
 // Explicitly keep token storage out of all content-script contexts.
 const storageReady = Promise.all([
@@ -15,6 +15,15 @@ const persistent = {
   set: async value => {await storageReady; return chrome.storage.local.set(value);},
   remove: async key => {await storageReady; return chrome.storage.local.remove(key);},
 };
+// Open desktop pages (http://127.0.0.1:8771 only) get a "synced" ping so they
+// can reload the projected view; no task data travels over this port.
+const desktopPorts = new Set();
+let lastPushed = null;
+function pushStatus(status) {
+  if (!status || !status.lastSyncedAt || status.lastSyncedAt === lastPushed) return;
+  lastPushed = status.lastSyncedAt;
+  for (const port of desktopPorts) { try { port.postMessage({type: 'STARLINK_SYNCED', ...desktopStatus(status)}); } catch (_) { desktopPorts.delete(port); } }
+}
 const connector = createConnector({
   session, persistent,
   fetchLocal: (url, options) => fetch(url, options),
@@ -22,6 +31,8 @@ const connector = createConnector({
   getTab: id => chrome.tabs.get(id),
   createSourceTab: () => chrome.tabs.create({url: SOURCE_ORIGIN + '/', active: false}),
   sendRead: (id, message) => chrome.tabs.sendMessage(id, message, {frameId: 0}),
+  sendWrite: (id, message) => chrome.tabs.sendMessage(id, message, {frameId: 0}),
+  onStatus: pushStatus,
 });
 const run = () => connector.requestRead().catch(() => {});
 async function ensureAlarm() {
@@ -63,6 +74,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   action().then(sendResponse).catch(() => sendResponse({ok: false, error: '连接器暂时不可用，请关闭弹窗后重试。'}));
   return true;
 });
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (!isDesktopSender(sender)) return false;
+  const request = validateDesktopMessage(message);
+  if (!request) { sendResponse({ok: false, error: 'invalid_request'}); return false; }
+  const action = request.type === 'STATUS'
+    ? connector.status().then(status => ({ok: true, status: desktopStatus(status)}))
+    : connector.requestCompletion(request).then(result => ({ok: result.ok, unchanged: result.unchanged === true, error: result.error, status: desktopStatus(result.status)}));
+  action.then(sendResponse).catch(() => sendResponse({ok: false, error: 'source_error'}));
+  return true;
+});
+chrome.runtime.onConnectExternal.addListener(port => {
+  if (!isDesktopSender(port.sender)) { port.disconnect(); return; }
+  desktopPorts.add(port);
+  port.onDisconnect.addListener(() => desktopPorts.delete(port));
+  void connector.status().then(status => { try { port.postMessage({type: 'STARLINK_STATUS', ...desktopStatus(status)}); } catch (_) {} });
+});
 void ensureAlarm().catch(() => {});
 void connector.ready.then(run).catch(() => {});
-// No external-message, cookie, webRequest, scripting, or generic fetch proxy.
+// External messages: only the local desktop origin, only STATUS and SET_COMPLETED.
+// No cookie, webRequest, scripting, or generic fetch proxy.

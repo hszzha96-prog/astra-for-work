@@ -107,17 +107,18 @@ test('sender validation locks extension, frame, root source and exact popup',asy
   assert.equal(isPopupSender({id:EXT,url:`chrome-extension://${EXT}/popup.html`},EXT),true);
   for(const bad of [{id:EXT,url:sourcePage},{id:EXT,url:`chrome-extension://${EXT}/popup.html?x`},{id:EXT,url:`chrome-extension://${EXT}/popup.html`,tab:{id:1}}])assert.equal(isPopupSender(bad,EXT),false);
 });
-test('manifest has only fixed hosts, minimal permissions and static isolated homepage scripts',()=>{
+test('manifest has only fixed hosts, minimal permissions, static isolated homepage scripts and one desktop origin',()=>{
   const manifest=JSON.parse(fs.readFileSync(path.join(DIR,'manifest.json')));
   assert.equal(manifest.manifest_version,3);assert.equal(manifest.minimum_chrome_version,'120');
   assert.deepEqual(manifest.permissions,['storage','alarms']);
   assert.deepEqual(manifest.host_permissions,[sourcePage+'*','http://127.0.0.1:8766/*']);
   assert.deepEqual(manifest.content_scripts[0].matches,[sourcePage,sourcePage+'?*']);
   assert.equal(manifest.content_scripts[0].world,'ISOLATED');assert.equal(manifest.content_scripts[0].all_frames,false);
-  for(const key of ['externally_connectable','web_accessible_resources','optional_permissions'])assert.equal(manifest[key],undefined);
+  for(const key of ['web_accessible_resources','optional_permissions'])assert.equal(manifest[key],undefined);
+  assert.deepEqual(manifest.externally_connectable,{matches:['http://127.0.0.1:8771/*']});
   const bg=fs.readFileSync(path.join(DIR,'background.mjs'),'utf8');
   assert.match(bg,/storage\.local\.setAccessLevel\(\{accessLevel: 'TRUSTED_CONTEXTS'/);assert.match(bg,/storage\.session\.setAccessLevel\(\{accessLevel: 'TRUSTED_CONTEXTS'/);
-  assert.doesNotMatch(bg,/storage\.sync|onMessageExternal|AbortSignal\.any/);
+  assert.doesNotMatch(bg,/storage\.sync|AbortSignal\.any|chrome\.cookies|chrome\.webRequest/);
 });
 test('static content script initially hints but never fetches or accepts page messages',async()=>{
   const listeners={},hints=[];let reads=0;
