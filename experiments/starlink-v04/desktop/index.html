@@ -142,7 +142,7 @@ a.btn{text-decoration:none}
     <a class="mi" id="mb-work" href="https://zzz-to-do.hszzha96.chatgpt.site/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">工作台</a>
   </div>
   <div class="r">
-    <span class="stat"><span class="dot off" id="mb-dot"></span><span id="mb-sync">等待数据</span></span>
+    <span class="stat" id="mb-stat" title="只读时点这里去配对或打开工作台" style="cursor:pointer"><span class="dot off" id="mb-dot"></span><span id="mb-sync">等待数据</span></span>
     <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3"><path d="M1.5 6a9.5 9.5 0 0 1 13 0M3.8 8.6a6.2 6.2 0 0 1 8.4 0M6.1 11.1a2.9 2.9 0 0 1 3.8 0"/></svg>
     <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3"><circle cx="7" cy="7" r="4.6"/><path d="m10.4 10.4 3.6 3.6"/></svg>
     <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3"><rect x="1.5" y="3.5" width="13" height="9" rx="2.5"/><circle cx="5.5" cy="8" r="1.6"/><circle cx="10.5" cy="8" r="1.6" fill="#fff"/></svg>
@@ -221,6 +221,10 @@ a.btn{text-decoration:none}
 'use strict';
 /* ═════════ 常量 ═════════ */
 const WORKBENCH='https://zzz-to-do.hszzha96.chatgpt.site/';
+const PAIRING='http://127.0.0.1:8766/#connect';   // 本机 Starlink：直接展开“生成配对码”
+const NEEDS_PAIRING=new Set(['unpaired','pairing_required','pairing_rejected','approval_required','account_changed','local_rejected']);
+const NEEDS_WORKBENCH=new Set(['source_closed','login_required']);
+const fixLink=()=>NEEDS_PAIRING.has(ext.state)?PAIRING:WORKBENCH;
 const SECTORS={job:['求职','JOB'],jd:['岗位 JD','JD'],evidence:['证据','EVIDENCE'],study:['学习','STUDY'],creative:['创作','CREATIVE'],life:['生活','LIFE'],tools:['工具','TOOLS']};
 const SECTOR_ANGLE={job:0,jd:30,evidence:330,study:90,creative:180,life:270,tools:225};
 const U_TXT=['无明确时限','本周','两天内','今天必须'],I_TXT=['低','一般','重要','核心'],B_TXT=['不阻塞','阻塞下一步'];
@@ -334,7 +338,7 @@ function tickClock(){
   const left=1440-mins; $('c-left').textContent='还剩 '+Math.floor(left/60)+' 小时 '+Math.floor(left%60)+' 分';
   $('mb-clock').textContent=now.toLocaleDateString('zh-CN',{timeZone:tz,month:'numeric',day:'numeric',weekday:'short'})+'  '+hm;
   $('tz').textContent=tz.split('/').pop().replace('_',' ');
-  if(lastRead){ $('mb-dot').classList.toggle('off',!ext.writable); $('mb-sync').textContent=(fromServer?(liveSource?'实时 ':'文件快照 '):'手动导入 ')+lastRead.toLocaleTimeString('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false})+(ext.writable?' · 可完成':' · 只读'); }
+  if(lastRead){ $('mb-dot').classList.toggle('off',!ext.writable); $('mb-sync').textContent=(fromServer?(liveSource?'实时 ':'文件快照 '):'手动导入 ')+lastRead.toLocaleTimeString('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false})+(ext.writable?' · 可完成':NEEDS_PAIRING.has(ext.state)?' · 只读 · 去配对':' · 只读'); }
   updateTimerUI();
 }
 /* 专注计时 */
@@ -365,7 +369,12 @@ function toast(msg,action,err){ $('toast-t').textContent=msg; const el=$('toast'
 /* ═════════ 连接器扩展：状态、推送与写入 ═════════ */
 function updExt(){
   const t=focusTask(), b=$('b-done'); if(!b)return;
-  if(!ext.writable){ b.textContent='去工作台 ↗'; b.className='btn'; b.title=ext.state==='none'?'在装有 Starlink 连接器的 Chrome 中打开本页即可直接完成':'连接器状态：'+ext.state; }
+  if(!ext.writable){
+    b.className='btn';
+    if(NEEDS_PAIRING.has(ext.state)){ b.textContent='去配对 ↗'; b.title=ext.state==='approval_required'?'回本机 Starlink 确认来源账号':'回本机 Starlink 生成配对码，粘贴到 Chrome 的 Starlink 连接器'; }
+    else if(NEEDS_WORKBENCH.has(ext.state)){ b.textContent=ext.state==='login_required'?'登录工作台 ↗':'打开工作台 ↗'; b.title='连接器需要一个已登录的 zzz 工作台主页标签'; }
+    else { b.textContent='去工作台 ↗'; b.title=ext.state==='none'?'在装有 Starlink 连接器的 Chrome 中打开本页即可直接完成':'连接器状态：'+ext.state; }
+  }
   else if(t&&effDone(t)){ b.textContent='撤销完成'; b.className='btn done'; b.title='把这一项恢复为待办'; }
   else { b.textContent='完成 ✓'; b.className='btn'; b.title='在 zzz 工作台把这一项标记为完成（↩）'; }
   b.disabled=!!(t&&overrides.get(t.id)&&overrides.get(t.id).pending);
@@ -393,7 +402,7 @@ async function connectExt(){
 }
 async function setDone(t,completed,isUndo){
   if(!t)return;
-  if(!ext.writable){ window.open(WORKBENCH,'_blank','noopener'); return; }
+  if(!ext.writable){ window.open(fixLink(),'_blank','noopener'); return; }
   const cur=overrides.get(t.id); if(cur&&cur.pending)return;
   overrides.set(t.id,{completed,at:Date.now(),pending:true});
   if(completed)flash.set(t.id,performance.now());
@@ -750,6 +759,7 @@ document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setClay(+b.dat
 $('mb-view').onclick=()=>setClay(clayTarget?0:1);
 $('mb-focus').onclick=toggleTimer; $('b-start').onclick=toggleTimer;
 $('b-reset').onclick=()=>{ saved.timer=null; save(); updateTimerUI(); };
+$('mb-stat').onclick=()=>{ if(!ext.writable)window.open(fixLink(),'_blank','noopener'); };
 $('b-done').onclick=()=>{ const t=focusTask(); if(t)setDone(t,!effDone(t)); };
 $('mb-file').onclick=()=>$('file').click(); $('pick').onclick=()=>$('file').click();
 $('file').onchange=async e=>{ const f=e.target.files[0]; if(!f)return; try{ ingest(JSON.parse(await f.text()),'file'); }catch(err){ toast('无法读取：'+err.message); } e.target.value=''; };

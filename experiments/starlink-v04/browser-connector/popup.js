@@ -14,6 +14,7 @@ function setBusy(value) {
   busy = value; $('pair').disabled = value || (paired && !replacing);
   $('pair-code').disabled = value;
   $('pair-form').hidden = paired && !replacing;
+  if ($('get-code')) $('get-code').hidden = paired && !replacing;
   $('replace-pair').hidden = !paired || replacing;
   $('replace-pair').disabled = value;
   $('cancel-replace').hidden = !paired || !replacing;

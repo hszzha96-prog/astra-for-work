@@ -55,7 +55,11 @@
   init(options){
    offline=!!root.STARLINK_OFFLINE_VIEWS;onChange=options.onChange;onData=options.onData;
    $('connect-open').hidden=offline;
-   $('connect-open').onclick=()=>{$('connection-guide').open=true;$('connection-guide').scrollIntoView({block:'start',behavior:'smooth'});$('bridge-pair').focus({preventScroll:true});};
+   const openConnect=()=>{$('connection-guide').open=true;$('connection-guide').scrollIntoView({block:'start',behavior:'smooth'});$('bridge-pair').focus({preventScroll:true});};
+   $('connect-open').onclick=openConnect;
+   // 连接器弹窗和桌面页用 http://127.0.0.1:8766/#connect 直接跳到“生成配对码”。
+   const fromLink=()=>{if(!offline&&root.location&&root.location.hash==='#connect')setTimeout(openConnect,60);};
+   if(typeof root.addEventListener==='function')root.addEventListener('hashchange',fromLink);fromLink();
    $('bridge-remember').onchange=()=>{rememberTouched=true;};
    $('bridge-pair').onclick=()=>{
     if(actionBusy)return;
