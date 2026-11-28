@@ -938,7 +938,8 @@ function frame(now){
     place(n,p[0],p[1],c,r+7);
   for(const r of [2,4,6,8]){ const p=PV(planar(r,2.83)); tag(ctx,'R'+r,p[0]-4,p[1]-7,'rgba(140,160,175,.8)','right'); }
   const ordered=[...specs].sort((a,b)=>Number(b.chosen)-Number(a.chosen)||a.s.star.orbit-b.s.star.orbit);
-  for(const o of ordered){ if(!(o.chosen||o.lit||o.s.id===hoverId||o.s.star.orbit<=3))continue; const d=o.s.displayDate?o.s.displayDate.slice(5).replace('-','.')+' · ':'';
+  let extra=0;
+  for(const o of ordered){ const must=o.chosen||o.s.id===hoverId; if(!must&&(extra>=4||o.s.star.orbit>3))continue; if(!must)extra++; const d=o.s.displayDate?o.s.displayDate.slice(5).replace('-','.')+' · ':'';
     let title=d+o.s.title; if(title.length>16)title=title.slice(0,15)+'…';
     place(title+' · R'+o.s.star.orbit,o.p[0],o.p[1],o.chosen?'#a9ecd4':o.lit?'rgba(231,191,145,.9)':'rgba(186,209,222,.72)',12); }
 
