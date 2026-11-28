@@ -37,3 +37,15 @@
   - 撤销 → `PATCH {"completed":false}`。
   - 在工作台侧完成任务，1.3 秒后桌面队列更新。
   - toast 里的「撤销」按钮会发出撤销请求。
+
+## 当作桌面壁纸（Plash）
+
+[Plash](https://sindresorhus.com/plash) 可以把网页设成 Mac 桌面壁纸。在 Plash 里添加网址 `http://127.0.0.1:8771/?wallpaper=1`。
+
+壁纸模式下：
+- 隐藏页面里的仿菜单栏，因为真实的 macOS 菜单栏会盖在上面。
+- 帧率限制在约 30 fps，像素密度最高 1.5 倍，用来省电。
+- Starlink 没运行时安静等待，启动后自动显示。
+- 不显示「完成」按钮。Plash 用的是 Safari 内核，装不了 Chrome 连接器，所以壁纸只展示、只能计时；要完成任务，请在 Chrome 打开 <http://127.0.0.1:8771/>。
+
+在 Plash 里开启 Browsing Mode 后，可以点星点、切换任务、计时和切换白模。壁纸的数据来自本机服务，所以「启动本地实验.command」需要保持运行。

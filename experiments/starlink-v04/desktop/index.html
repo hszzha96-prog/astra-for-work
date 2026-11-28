@@ -128,6 +128,14 @@ a.btn{text-decoration:none}
 #toast-b:hover{background:rgba(255,255,255,.18)}
 .btn.done{background:rgba(245,179,99,.14);border-color:rgba(245,179,99,.35);color:#f8d3a3}
 .btn:disabled{opacity:.5;cursor:default}
+/* ── 壁纸模式（Plash 等：?wallpaper=1）：真实菜单栏在上方，不弹窗，不放写入按钮 ── */
+html.wallpaper #menubar{display:none}
+html.wallpaper #panel{padding-top:clamp(56px,7.5vh,78px)}
+html.wallpaper #hud-title,html.wallpaper #seg{top:clamp(50px,6.5vh,70px)}
+html.wallpaper #drop{display:none!important}
+html.wallpaper #b-done{display:none}
+html.wallpaper #foot span:last-child{display:none}
+html.wallpaper #toast{top:clamp(50px,6.5vh,70px)}
 </style>
 </head>
 <body>
@@ -223,6 +231,9 @@ a.btn{text-decoration:none}
 'use strict';
 /* ═════════ 常量 ═════════ */
 const WORKBENCH='https://zzz-to-do.hszzha96.chatgpt.site/';
+// 壁纸模式：Plash 用 WebKit 显示，没有 Chrome 连接器，所以只展示、不写入；帧率减半省电。
+const WALL=/(?:^|[?&])wallpaper(?:=1|=true)?(?:&|$)/.test(location.search.slice(1));
+if(WALL)document.documentElement.classList.add('wallpaper');
 const PAIRING='http://127.0.0.1:8766/#connect';   // 本机 Starlink：直接展开“生成配对码”
 const NEEDS_PAIRING=new Set(['unpaired','pairing_required','pairing_rejected','approval_required','account_changed','local_rejected']);
 const NEEDS_WORKBENCH=new Set(['source_closed','login_required']);
@@ -441,7 +452,7 @@ function proj(v){ const s=CAM/(CAM-v[2]); return [cx+v[0]*s*SC, cy-v[1]*s*SC, s,
 const P=(x,y,z)=>proj(toView(x,y,z));
 
 function resize(){
-  const r=scene.getBoundingClientRect(); W=r.width; H=r.height; DPR=Math.min(2,window.devicePixelRatio||1);
+  const r=scene.getBoundingClientRect(); W=r.width; H=r.height; DPR=Math.min(WALL?1.5:2,window.devicePixelRatio||1);
   for(const c of [cvB,cvF,cvG]){ c.width=Math.round(W*DPR); c.height=Math.round(H*DPR); }
   cb.setTransform(DPR,0,0,DPR,0,0); cf.setTransform(DPR,0,0,DPR,0,0);
   cx=W*0.5; cy=H*0.52; SC=Math.min(W*0.5/3.08, H*0.98/2.5);
@@ -663,7 +674,11 @@ let hits=[], hoverId=null;
 
 /* ═════════ 渲染循环 ═════════ */
 let t0=performance.now(), last=t0;
+let lastDraw=0;
 function frame(now){
+  if(WALL&&now-lastDraw<32){ requestAnimationFrame(frame); return; }
+  if(document.hidden){ requestAnimationFrame(frame); return; }
+  lastDraw=now;
   const t=(now-t0)/1000, dt=Math.min(0.05,(now-last)/1000); last=now;
   if(!dragging){ yaw+=0.006*dt+yawV; yawV*=0.94; }
   clay+=(clayTarget-clay)*Math.min(1,dt*4);
@@ -782,7 +797,13 @@ window.addEventListener('resize',resize);
 
 /* ═════════ 启动 ═════════ */
 resize(); setClay(clayTarget); tickClock(); setInterval(tickClock,1000); requestAnimationFrame(frame);
-(async()=>{ const ok=await fetchData(); if(!ok){ $('drop').classList.add('on'); } else { setInterval(fetchData,15000); connectExt(); } })();
+(async()=>{
+  if(WALL){
+    // 壁纸常驻：Starlink 还没启动时安静等待，起来后自动显示。
+    const wait=async()=>{ if(!(await fetchData())){ $('hud-p').textContent='等待本机 Starlink 启动…'; setTimeout(wait,10000); } else setInterval(fetchData,15000); };
+    return wait();
+  }
+  const ok=await fetchData(); if(!ok){ $('drop').classList.add('on'); } else { setInterval(fetchData,15000); connectExt(); } })();
 window.__desk={ingest,select,setDone,applyExtStatus,ext,overrides};
 })();
 </script>
